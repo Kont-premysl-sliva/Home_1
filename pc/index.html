@@ -543,7 +543,7 @@ try {
             <!-- Verze aplikace a datum -->
             <div class="inline-flex items-center gap-1.5 bg-sky-950/80 border border-sky-400/40 text-sky-200 px-3 py-1 rounded-full text-xs font-black shadow-inner mb-4">
                 <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-                <span id="loginVersionDisplay">v 492 • 30.11.2026</span>
+                <span id="loginVersionDisplay">v 493 • 30.11.2026</span>
             </div>
 
             <!-- Přepínač PC vs Řidič -->
@@ -931,7 +931,7 @@ try {
                 <span>KONTEJNERY OSTRAVA - POHODA</span>
                 <span class="hidden" id="pohodaWindowTitleAgenda"></span>
                 <button type="button" onclick="window.handleHeaderUpdateClick()" class="cursor-pointer bg-[#0A2E6E] hover:bg-blue-900 text-white text-[10px] font-extrabold px-2 py-0.5 rounded shadow-sm border border-sky-300/50 flex items-center gap-1" title="Verze aplikace • Kliknutím zkontrolujete nebo ručně potvrdíte novou aktualizaci">
-                    <span id="headerVersionBadge">v 492 • 30.11.2026</span>
+                    <span id="headerVersionBadge">v 493 • 30.11.2026</span>
                     <span id="ghUpdateBadge" class="hidden bg-[#CC0000] text-yellow-200 text-[10px] px-1.5 py-0.5 rounded font-black animate-pulse flex items-center gap-0.5"><span class="material-icons text-[11px]">system_update_alt</span><span>NOVÁ</span></span>
                 </button>
             </h1>
@@ -3453,7 +3453,7 @@ try {
 
     <script>
     (function() {
-        const CURRENT_SW_VERSION = 492;
+        const CURRENT_SW_VERSION = 493;
         const CURRENT_SW_VERSION_NAME = CURRENT_SW_VERSION;
         const CURRENT_SW_RELEASE_DATE = "30.11.2026";
         const CURRENT_SW_RELEASE_DATE_SPACED = "30. 11. 2026";
@@ -15881,7 +15881,28 @@ ${itemsXml}
             renderCurrentView();
         };
 
-        window.saveCurrentWebInventory = (silent = false) => {
+        let pendingSingleInventuraCardIdx = null;
+
+        window.getInventuraThumbFocusStyle = (it) => {
+            const box = it && Array.isArray(it.designationBox) && it.designationBox.length === 4 ? it.designationBox : null;
+            if (box) {
+                const ymin = Number(box[0] || 0), xmin = Number(box[1] || 0), ymax = Number(box[2] || 0), xmax = Number(box[3] || 0);
+                if (ymax > ymin && xmax > xmin) {
+                    const cx = Math.min(92, Math.max(12, Math.round((xmin + xmax) / 20)));
+                    const cy = Math.min(86, Math.max(8, Math.round((ymin + ymax) / 20)));
+                    return `object-position: ${cx}% ${cy}%; transform: scale(1.38); transform-origin: ${cx}% ${cy}%;`;
+                }
+            }
+            const des = String(it?.designation || '').trim().toUpperCase();
+            if (/^(?:OB|SK|MA)\b/.test(des) || /^\d{5,9}$/.test(des)) {
+                // Internal stickers & PRONÁJEM plaques are located in the upper-center of the container wall/door
+                return 'object-position: 48% 24%; transform: scale(1.34); transform-origin: 48% 24%;';
+            }
+            // Standard ISO 6346 codes are located in the upper-right area of the container door
+            return 'object-position: 78% 18%; transform: scale(1.32); transform-origin: 78% 18%;';
+        };
+
+        window.flushActiveWebInventoryDomEdits = () => {
             const dtEl = document.getElementById('invDateInput');
             const authEl = document.getElementById('invAuthorInput');
             const depoEl = document.getElementById('invDepoSelect');
@@ -15890,6 +15911,29 @@ ${itemsXml}
             if (authEl && authEl.value.trim()) activeWebInventoryAuthor = authEl.value.trim();
             if (depoEl && depoEl.value.trim()) activeWebInventoryDepo = depoEl.value.trim();
             if (lokEl && lokEl.value.trim()) activeWebInventoryLokalita = lokEl.value.trim();
+
+            if (!Array.isArray(activeWebInventoryItems)) return;
+            document.querySelectorAll('[data-inv-desig-idx]').forEach((inp) => {
+                const idx = parseInt(inp.getAttribute('data-inv-desig-idx'), 10);
+                if (!isNaN(idx) && activeWebInventoryItems[idx]) {
+                    let val = String(inp.value || '').trim();
+                    if (val && window.formatContainerDesignationWithHyphen) {
+                        val = window.formatContainerDesignationWithHyphen(val) || val;
+                    }
+                    activeWebInventoryItems[idx].designation = val;
+                }
+            });
+            document.querySelectorAll('[data-inv-desc-idx]').forEach((ta) => {
+                const idx = parseInt(ta.getAttribute('data-inv-desc-idx'), 10);
+                if (!isNaN(idx) && activeWebInventoryItems[idx]) {
+                    const val = String(ta.value || '').split(/\r?\n/).map(s => s.trim()).filter(Boolean).slice(0, 2).join('\n');
+                    activeWebInventoryItems[idx].description = val;
+                }
+            });
+        };
+
+        window.saveCurrentWebInventory = (silent = false) => {
+            window.flushActiveWebInventoryDomEdits();
 
             const nowStr = new Date().toLocaleDateString('cs-CZ') + ' ' + new Date().toLocaleTimeString('cs-CZ', { hour: '2-digit', minute: '2-digit' });
             if (!activeWebInventoryDate || !activeWebInventoryDate.includes(':')) {
@@ -15935,6 +15979,17 @@ ${itemsXml}
             return rec;
         };
 
+        window.updateWebInventoryItemFieldLive = (idx, field, val) => {
+            if (!activeWebInventoryItems[idx]) return;
+            let finalVal = String(val || '');
+            if (field === 'designation') {
+                finalVal = finalVal.trim();
+            } else if (field === 'description') {
+                finalVal = finalVal.split(/\r?\n/).slice(0, 2).join('\n');
+            }
+            activeWebInventoryItems[idx][field] = finalVal;
+        };
+
         window.updateWebInventoryItemField = (idx, field, val) => {
             if (!activeWebInventoryItems[idx]) return;
             let finalVal = String(val || '').trim();
@@ -15944,7 +15999,7 @@ ${itemsXml}
                 finalVal = finalVal.split(/\r?\n/).map(s => s.trim()).filter(Boolean).slice(0, 2).join('\n');
             }
             activeWebInventoryItems[idx][field] = finalVal;
-            if (activeWebInventoryId) {
+            if (activeWebInventoryId || activeWebInventoryItems.length > 0) {
                 saveCurrentWebInventory(true);
             }
             renderCurrentView();
@@ -15952,10 +16007,161 @@ ${itemsXml}
 
         window.removeWebInventoryItem = (idx) => {
             if (!activeWebInventoryItems[idx]) return;
+            window.flushActiveWebInventoryDomEdits();
             activeWebInventoryItems.splice(idx, 1);
             if (activeWebInventoryId) {
                 saveCurrentWebInventory(true);
             }
+            renderCurrentView();
+        };
+
+        window.triggerAddSingleContainerPhotoToWebInventory = (targetCardIdx = null) => {
+            window.flushActiveWebInventoryDomEdits();
+            pendingSingleInventuraCardIdx = (typeof targetCardIdx === 'number' && targetCardIdx >= 0) ? targetCardIdx : null;
+            const inp = document.getElementById('invSingleContainerPhotoInput');
+            if (inp) {
+                inp.value = '';
+                inp.click();
+            }
+        };
+
+        window.handleSingleInventuraContainerPhoto = async (inputEl) => {
+            const file = inputEl?.files?.[0];
+            if (!file) return;
+            window.flushActiveWebInventoryDomEdits();
+            const targetIdx = (typeof pendingSingleInventuraCardIdx === 'number' && pendingSingleInventuraCardIdx >= 0 && pendingSingleInventuraCardIdx < activeWebInventoryItems.length)
+                ? pendingSingleInventuraCardIdx
+                : null;
+            pendingSingleInventuraCardIdx = null;
+
+            isAnalyzingWebInventory = true;
+            const seqNum = targetIdx !== null ? (targetIdx + 1) : (activeWebInventoryItems.length + 1);
+            webInventoryProgressText = `Načítám a vyčítám AI/OCR označení kontejneru #${seqNum} (${file.name})...`;
+            renderCurrentView();
+
+            try {
+                const rawUrl = await new Promise((res) => {
+                    const reader = new FileReader();
+                    reader.onload = (ev) => res(ev.target?.result || '');
+                    reader.onerror = () => res('');
+                    reader.readAsDataURL(file);
+                });
+                if (rawUrl) {
+                    const fileHint = file.name || String(seqNum).padStart(2, '0');
+                    const extractedRes = await window.extractDataFromPhotoAsync(rawUrl, 'container', fileHint);
+                    const compressed = await compressImageDataUrlForSync(rawUrl, 1024, 0.84);
+                    const d = extractedRes?.extracted || {};
+                    const rawDesig = (d.designation || d.code || '').trim();
+                    const designation = window.normalizeContainerDesignationJs
+                        ? window.normalizeContainerDesignationJs(rawDesig, String(seqNum).padStart(2, '0'))
+                        : (rawDesig || `XXX ${String(seqNum).padStart(2, '0')}`);
+                    const type = (d.type || d.containerType || "Lodní 20' DV").trim();
+                    const color = window.normalizeContainerColorWordJs ? window.normalizeContainerColorWordJs(d.color || '') : (d.color || '').trim();
+                    const spz = (d.spz || '').trim();
+                    const description = window.formatShortContainerDescJs
+                        ? window.formatShortContainerDescJs(color, type, d.description)
+                        : `${(color || 'modrý').toLowerCase()}\n20 DV`;
+                    const designationBox = Array.isArray(d.designationBox) ? d.designationBox : null;
+
+                    if (targetIdx !== null && activeWebInventoryItems[targetIdx]) {
+                        activeWebInventoryItems[targetIdx] = {
+                            ...activeWebInventoryItems[targetIdx],
+                            designation,
+                            type,
+                            color,
+                            description,
+                            spz,
+                            designationBox,
+                            imageUri: compressed || rawUrl
+                        };
+                        showToast(`✅ Kontejner #${seqNum} načten: ${designation}`);
+                    } else {
+                        activeWebInventoryItems.push({
+                            id: 'inv_item_' + Date.now() + '_single',
+                            designation,
+                            type,
+                            color,
+                            description,
+                            spz,
+                            designationBox,
+                            imageUri: compressed || rawUrl
+                        });
+                        showToast(`✅ Přidán a načten kontejner #${seqNum}: ${designation}`);
+                    }
+                    saveCurrentWebInventory(true);
+                }
+            } catch (e) {}
+            isAnalyzingWebInventory = false;
+            webInventoryProgressText = '';
+            if (inputEl) inputEl.value = '';
+            renderCurrentView();
+        };
+
+        window.addSingleManualWebInventoryContainer = () => {
+            window.flushActiveWebInventoryDomEdits();
+            const seqNum = activeWebInventoryItems.length + 1;
+            const newIdx = activeWebInventoryItems.length;
+            activeWebInventoryItems.push({
+                id: 'inv_item_' + Date.now() + '_manual',
+                designation: '',
+                type: "Lodní 20' DV",
+                color: 'Modrý',
+                description: 'modrý\n20 DV',
+                spz: '',
+                designationBox: null,
+                imageUri: ''
+            });
+            saveCurrentWebInventory(true);
+            renderCurrentView();
+            setTimeout(() => {
+                const inp = document.querySelector(`[data-inv-desig-idx="${newIdx}"]`);
+                if (inp) {
+                    inp.focus();
+                    inp.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }
+            }, 60);
+            showToast(`➕ Přidána karta kontejneru #${seqNum} — zadejte označení nebo klikněte na 📷 Načíst foto`);
+        };
+
+        window.reanalyzeSingleWebInventoryItem = async (idx) => {
+            window.flushActiveWebInventoryDomEdits();
+            const it = activeWebInventoryItems[idx];
+            if (!it) return;
+            if (!it.imageUri) {
+                window.triggerAddSingleContainerPhotoToWebInventory(idx);
+                return;
+            }
+            const seqHint = String(idx + 1).padStart(2, '0');
+            isAnalyzingWebInventory = true;
+            webInventoryProgressText = `AI/OCR vyčítání označení kontejneru #${idx + 1}...`;
+            renderCurrentView();
+            try {
+                const extractedRes = await window.extractDataFromPhotoAsync(it.imageUri, 'container', seqHint);
+                const d = extractedRes?.extracted || {};
+                const rawDesig = (d.designation || d.code || '').trim();
+                const newDesig = window.normalizeContainerDesignationJs
+                    ? window.normalizeContainerDesignationJs(rawDesig, seqHint)
+                    : rawDesig;
+                if (newDesig) {
+                    it.designation = newDesig;
+                }
+                if (Array.isArray(d.designationBox)) {
+                    it.designationBox = d.designationBox;
+                }
+                if (d.color || d.type || d.containerType) {
+                    const color = window.normalizeContainerColorWordJs ? window.normalizeContainerColorWordJs(d.color || it.color || '') : (d.color || it.color || '');
+                    const type = (d.type || d.containerType || it.type || "Lodní 20' DV").trim();
+                    it.color = color;
+                    it.type = type;
+                    if (window.formatShortContainerDescJs) {
+                        it.description = window.formatShortContainerDescJs(color, type, d.description || it.description);
+                    }
+                }
+                saveCurrentWebInventory(true);
+                showToast(`✅ Načteno označení kontejneru #${idx + 1}: ${it.designation}`);
+            } catch (e) {}
+            isAnalyzingWebInventory = false;
+            webInventoryProgressText = '';
             renderCurrentView();
         };
 
@@ -15975,6 +16181,7 @@ ${itemsXml}
         };
 
         window.exportWebInventoryToContainers = () => {
+            window.flushActiveWebInventoryDomEdits();
             if (!activeWebInventoryItems.length) {
                 alert('Nejprve nahrajte fotografie kontejnerů do inventury.');
                 return;
@@ -16005,10 +16212,23 @@ ${itemsXml}
         };
 
         window.printWebInventoryReport = (id = null) => {
-            const rec = id ? (allInventories || []).find(x => x.id === id) : saveCurrentWebInventory(true);
+            // 1. Always flush and save all current edits (supplemented or corrected designations & descriptions) first!
+            window.flushActiveWebInventoryDomEdits();
+            let rec = null;
+            if (!id || id === activeWebInventoryId || (!activeWebInventoryId && activeWebInventoryItems && activeWebInventoryItems.length > 0)) {
+                rec = saveCurrentWebInventory(true);
+            } else {
+                if (activeWebInventoryId && activeWebInventoryItems && activeWebInventoryItems.length > 0) {
+                    saveCurrentWebInventory(true);
+                }
+                rec = (allInventories || []).find(x => x.id === id);
+            }
             if (!rec) return;
             const parsed = parseWebInventorySession(rec);
-            const items = parsed.items || [];
+            // If printing the active inventory, use the freshly saved activeWebInventoryItems directly so every edit is 100% reflected
+            const items = (!id || id === activeWebInventoryId) && activeWebInventoryItems && activeWebInventoryItems.length > 0
+                ? activeWebInventoryItems
+                : (parsed.items || []);
             const rawDate = String(parsed.dateText || '').trim();
             const dateOnly = rawDate.includes(' ') ? rawDate.split(' ')[0] : (rawDate || new Date().toLocaleDateString('cs-CZ'));
             const depoLabel = parsed.depo || rec.depo || activeWebInventoryDepo || 'Depo 1';
@@ -16017,15 +16237,17 @@ ${itemsXml}
                 ? `${depoLabel} – ${lokalitaLabel}`
                 : depoLabel;
 
-            const determineCleanType = (type, desc) => {
-                const combined = `${type || ''} ${desc || ''}`.toUpperCase();
+            const determineCleanType = (type, desc, desig = '') => {
+                const combined = `${desig || ''} ${type || ''} ${desc || ''}`.toUpperCase();
+                if (/^OB\b/.test(combined) || combined.includes('OBYTN')) return '20 OB';
+                if (/^SK\b/.test(combined) || combined.includes('SKLADOV')) return '20 SK';
                 if (combined.includes('40') && combined.includes('HC')) return '40 HC';
                 if (combined.includes('40')) return '40 DV';
                 if (combined.includes('20') && combined.includes('TV')) return '20 TV';
                 if (combined.includes('20') && combined.includes('OB')) return '20 OB';
                 if (combined.includes('20') && combined.includes('SK')) return '20 SK';
                 if (combined.includes('20')) return '20 DV';
-                return String(type || '40 HC').trim() || '40 HC';
+                return String(type || '20 DV').trim() || '20 DV';
             };
 
             const determineStatus = (desc) => {
@@ -16037,8 +16259,11 @@ ${itemsXml}
             };
 
             const rowsHtml = items.map((it, idx) => {
-                const desig = (window.formatContainerDesignationWithHyphen ? window.formatContainerDesignationWithHyphen(it.designation) : it.designation) || `XXX ${String(idx + 1).padStart(2, '0')}`;
-                const cleanType = determineCleanType(it.type, it.description);
+                const rawItemDesig = String(it?.designation || '').trim();
+                const desig = (rawItemDesig && window.formatContainerDesignationWithHyphen
+                    ? window.formatContainerDesignationWithHyphen(rawItemDesig)
+                    : rawItemDesig) || `XXX ${String(idx + 1).padStart(2, '0')}`;
+                const cleanType = determineCleanType(it.type, it.description, desig);
                 const statusHtml = determineStatus(it.description);
                 return `
                     <tr style="border-bottom:1px solid #EBEFF0;">
@@ -16140,19 +16365,13 @@ ${itemsXml}
                 </div>
             </body></html>`);
             win.document.close();
+            renderCurrentView();
         };
 
         window.handleInventuraBatchPhotos = async (inputEl) => {
             const files = Array.from(inputEl?.files || []);
             if (!files.length) return;
-            const dtEl = document.getElementById('invDateInput');
-            const authEl = document.getElementById('invAuthorInput');
-            const depoEl = document.getElementById('invDepoSelect');
-            const lokEl = document.getElementById('invLokalitaInput');
-            if (dtEl && dtEl.value.trim()) activeWebInventoryDate = dtEl.value.trim();
-            if (authEl && authEl.value.trim()) activeWebInventoryAuthor = authEl.value.trim();
-            if (depoEl && depoEl.value.trim()) activeWebInventoryDepo = depoEl.value.trim();
-            if (lokEl && lokEl.value.trim()) activeWebInventoryLokalita = lokEl.value.trim();
+            window.flushActiveWebInventoryDomEdits();
 
             isAnalyzingWebInventory = true;
             const startIdx = activeWebInventoryItems.length;
@@ -16184,6 +16403,7 @@ ${itemsXml}
                 const description = window.formatShortContainerDescJs
                     ? window.formatShortContainerDescJs(color, type, d.description)
                     : `${(color || 'modrý').toLowerCase()}\n20 DV`;
+                const designationBox = Array.isArray(d.designationBox) ? d.designationBox : null;
 
                 activeWebInventoryItems.push({
                     id: 'inv_item_' + Date.now() + '_' + i,
@@ -16192,6 +16412,7 @@ ${itemsXml}
                     color,
                     description,
                     spz,
+                    designationBox,
                     imageUri: compressed || rawUrl
                 });
                 renderCurrentView();
@@ -16199,10 +16420,14 @@ ${itemsXml}
             isAnalyzingWebInventory = false;
             webInventoryProgressText = '';
             if (inputEl) inputEl.value = '';
+            if (activeWebInventoryId || activeWebInventoryItems.length > 0) {
+                saveCurrentWebInventory(true);
+            }
             renderCurrentView();
         };
 
         window.reanalyzeWebInventoryPhotos = async () => {
+            window.flushActiveWebInventoryDomEdits();
             if (!activeWebInventoryItems || !activeWebInventoryItems.length) {
                 showToast('V inventuře zatím nejsou žádné fotografie ke čtení.');
                 return;
@@ -16224,7 +16449,13 @@ ${itemsXml}
                     if (newDesig && (!newDesig.startsWith('XXX') || !it.designation || it.designation.startsWith('XXX') || it.designation.startsWith('KONT') || /^(?:FANC|FANG|DONG|LBS|KGS)/i.test(it.designation))) {
                         it.designation = newDesig;
                     } else if (window.normalizeContainerDesignationJs) {
-                        it.designation = window.normalizeContainerDesignationJs(it.designation, seqHint);
+                        const cand = window.normalizeContainerDesignationJs(it.designation, seqHint);
+                        if (!cand.startsWith('XXX') || !it.designation) {
+                            it.designation = cand;
+                        }
+                    }
+                    if (Array.isArray(d.designationBox)) {
+                        it.designationBox = d.designationBox;
                     }
                     if (d.color || d.type || d.containerType) {
                         const color = window.normalizeContainerColorWordJs ? window.normalizeContainerColorWordJs(d.color || it.color || '') : (d.color || it.color || '');
@@ -16240,7 +16471,7 @@ ${itemsXml}
             }
             isAnalyzingWebInventory = false;
             webInventoryProgressText = '';
-            if (activeWebInventoryId) {
+            if (activeWebInventoryId || activeWebInventoryItems.length > 0) {
                 saveCurrentWebInventory(true);
             }
             renderCurrentView();
@@ -16274,6 +16505,7 @@ ${itemsXml}
             bar.classList.remove('hidden');
             bar.innerHTML = `
                 <div class="w-full space-y-4">
+                    <input type="file" id="invSingleContainerPhotoInput" accept="image/*" class="hidden" onchange="handleSingleInventuraContainerPhoto(this)">
                     <!-- 1. INVENTURA KONTEJNERŮ -->
                     <div class="bg-white border-2 border-teal-600 rounded-xl p-4 shadow-md">
                         <div class="flex flex-wrap justify-between items-center gap-3 pb-3 border-b border-slate-200">
@@ -16283,22 +16515,30 @@ ${itemsXml}
                                     Inventura kontejnerů ${activeWebInventoryDate} • ${activeWebInventoryDepo}${activeWebInventoryLokalita ? ` (${activeWebInventoryLokalita})` : ''}
                                 </h2>
                             </div>
-                            <button type="button" onclick="startNewWebInventory('${nowStr}')" class="bg-slate-800 hover:bg-slate-950 text-white px-3.5 py-2 rounded-lg text-xs font-extrabold flex items-center gap-1.5 shadow">
-                                <span class="material-icons text-sm">add_circle</span> Inventura
-                            </button>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <button type="button" onclick="triggerAddSingleContainerPhotoToWebInventory(null)" class="bg-amber-600 hover:bg-amber-700 text-white px-3.5 py-2 rounded-lg text-xs font-extrabold flex items-center gap-1.5 shadow">
+                                    <span class="material-icons text-sm">add_a_photo</span> + Přidat kontejner (foto + načtení)
+                                </button>
+                                <button type="button" onclick="addSingleManualWebInventoryContainer()" class="bg-teal-700 hover:bg-teal-800 text-white px-3.5 py-2 rounded-lg text-xs font-extrabold flex items-center gap-1.5 shadow">
+                                    <span class="material-icons text-sm">post_add</span> + Přidat kontejner ručně
+                                </button>
+                                <button type="button" onclick="startNewWebInventory('${nowStr}')" class="bg-slate-800 hover:bg-slate-950 text-white px-3.5 py-2 rounded-lg text-xs font-extrabold flex items-center gap-1.5 shadow">
+                                    <span class="material-icons text-sm">add_circle</span> Nová inventura
+                                </button>
+                            </div>
                         </div>
 
                         <div class="grid grid-cols-1 md:grid-cols-12 gap-3 pt-3 items-end">
                             <div class="md:col-span-3">
                                 <label class="block text-xs font-black text-slate-700 uppercase mb-1">Datum</label>
                                 <div class="flex gap-1.5">
-                                    <input type="text" id="invDateInput" value="${activeWebInventoryDate.replace(/"/g, '&quot;')}" onchange="activeWebInventoryDate = this.value" placeholder="${nowStr}" class="w-full border-2 border-teal-500 rounded-lg px-3 py-2 text-sm font-black text-slate-900">
+                                    <input type="text" id="invDateInput" value="${activeWebInventoryDate.replace(/"/g, '&quot;')}" oninput="activeWebInventoryDate = this.value" onchange="activeWebInventoryDate = this.value" placeholder="${nowStr}" class="w-full border-2 border-teal-500 rounded-lg px-3 py-2 text-sm font-black text-slate-900">
                                     <button type="button" onclick="setWebInventoryDateQuick('${nowStr}')" class="bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 px-2.5 py-1 rounded-lg text-xs font-bold whitespace-nowrap">Teď</button>
                                 </div>
                             </div>
                             <div class="md:col-span-2">
                                 <label class="block text-xs font-black text-slate-700 uppercase mb-1">Zapsal</label>
-                                <input type="text" id="invAuthorInput" value="${activeWebInventoryAuthor.replace(/"/g, '&quot;')}" onchange="activeWebInventoryAuthor = this.value" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm font-bold text-slate-900">
+                                <input type="text" id="invAuthorInput" value="${activeWebInventoryAuthor.replace(/"/g, '&quot;')}" oninput="activeWebInventoryAuthor = this.value" onchange="activeWebInventoryAuthor = this.value" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm font-bold text-slate-900">
                             </div>
                             <div class="md:col-span-3">
                                 <label class="block text-xs font-black text-slate-700 uppercase mb-1">DEPO : Lokalita</label>
@@ -16307,7 +16547,7 @@ ${itemsXml}
                                         <option value="Depo 1" ${activeWebInventoryDepo !== 'Depo 2' ? 'selected' : ''}>Depo 1</option>
                                         <option value="Depo 2" ${activeWebInventoryDepo === 'Depo 2' ? 'selected' : ''}>Depo 2</option>
                                     </select>
-                                    <input type="text" id="invLokalitaInput" value="${(activeWebInventoryLokalita || '').replace(/"/g, '&quot;')}" onchange="activeWebInventoryLokalita = this.value" placeholder="Lokalita (např. Pod Žofinkou)" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm font-bold text-slate-900">
+                                    <input type="text" id="invLokalitaInput" value="${(activeWebInventoryLokalita || '').replace(/"/g, '&quot;')}" oninput="activeWebInventoryLokalita = this.value" onchange="activeWebInventoryLokalita = this.value" placeholder="Lokalita (např. Pod Žofinkou)" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm font-bold text-slate-900">
                                 </div>
                             </div>
                             <div class="md:col-span-4 flex flex-wrap gap-2">
@@ -16332,37 +16572,55 @@ ${itemsXml}
                         ` : ''}
                     </div>
 
-                    <!-- 2. KARTY KONTEJNERŮ V INVENTUŘE -->
+                    <!-- 2. KARTY KONTEJNERŮ V INVENTUŘE (2 KARTY VEDLE SEBE, ZVĚTŠENÉ FOTO O +30 % ZAMĚŘENÉ NA OZNAČENÍ) -->
                     ${items.length > 0 ? `
-                        <div class="bg-[#F0FDF4] border-2 border-emerald-600 rounded-xl p-4 shadow-md space-y-3">
-                            <div class="flex flex-wrap justify-between items-center gap-2 border-b border-emerald-200 pb-2.5">
+                        <div class="bg-[#F0FDF4] border-2 border-emerald-600 rounded-xl p-4 shadow-md space-y-4">
+                            <div class="flex flex-wrap justify-between items-center gap-2 border-b border-emerald-200 pb-3">
                                 <h3 class="text-base font-black text-emerald-950 uppercase">
-                                    Inventura kontejnerů ${activeWebInventoryDate}
+                                    Inventura kontejnerů ${activeWebInventoryDate} • ${activeWebInventoryDepo}${activeWebInventoryLokalita ? ` (${activeWebInventoryLokalita})` : ''}
                                 </h3>
                                 <div class="flex flex-wrap items-center gap-2">
                                     <span class="bg-emerald-700 text-white px-3.5 py-1.5 rounded-lg text-sm font-black shadow">
                                         ${items.length} ks
                                     </span>
+                                    <button type="button" onclick="triggerAddSingleContainerPhotoToWebInventory(null)" class="bg-amber-600 hover:bg-amber-700 text-white px-3 py-1.5 rounded-lg text-xs font-black flex items-center gap-1 shadow">
+                                        <span class="material-icons text-sm">add_a_photo</span> + Přidat kontejner (foto + načtení)
+                                    </button>
+                                    <button type="button" onclick="addSingleManualWebInventoryContainer()" class="bg-teal-700 hover:bg-teal-800 text-white px-3 py-1.5 rounded-lg text-xs font-black flex items-center gap-1 shadow">
+                                        <span class="material-icons text-sm">add</span> + Přidat kontejner
+                                    </button>
                                     <button type="button" onclick="reanalyzeWebInventoryPhotos()" class="bg-sky-700 hover:bg-sky-800 text-white px-3 py-1.5 rounded-lg text-xs font-black flex items-center gap-1 shadow">
                                         <span class="material-icons text-sm">auto_fix_high</span> Znovu vyčíst AI
                                     </button>
-                                    <button type="button" onclick="printWebInventoryReport()" class="bg-white hover:bg-emerald-100 text-emerald-950 border-2 border-emerald-600 px-3 py-1.5 rounded-lg text-xs font-black flex items-center gap-1">
-                                        <span class="material-icons text-sm">print</span> Tisk
+                                    <button type="button" onclick="printWebInventoryReport()" class="bg-white hover:bg-emerald-100 text-emerald-950 border-2 border-emerald-600 px-3.5 py-1.5 rounded-lg text-xs font-black flex items-center gap-1 shadow-sm">
+                                        <span class="material-icons text-sm">print</span> Tisková sestava
                                     </button>
                                 </div>
                             </div>
 
-                            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                                 ${items.map((it, idx) => `
-                                    <div class="bg-white border-2 border-slate-300 rounded-xl p-3 flex gap-3 items-start shadow-sm">
-                                        <div class="relative w-32 h-28 flex-shrink-0 bg-slate-900 rounded-lg overflow-hidden border border-slate-300">
-                                            ${it.imageUri ? `<img src="${it.imageUri}" class="w-full h-full object-cover cursor-pointer hover:opacity-95" style="object-position: right top;" alt="Foto" title="Kliknutím upravíte fotografii" onclick="openInventuraPhotoEditor(${idx})">` : `<div class="w-full h-full flex items-center justify-center text-xs text-white">Bez foto</div>`}
+                                    <div class="bg-white border-2 border-slate-300 rounded-2xl p-4 flex gap-4 items-stretch shadow-sm hover:border-teal-500 transition">
+                                        <div class="relative flex-shrink-0 bg-slate-900 rounded-xl overflow-hidden border-2 border-slate-300 shadow-inner" style="width: 188px; height: 154px;">
+                                            <span class="absolute top-1.5 left-1.5 z-10 bg-slate-900/80 text-white text-[11px] font-black px-2 py-0.5 rounded-md shadow">#${idx + 1}</span>
+                                            ${it.imageUri
+                                                ? `<img src="${it.imageUri}" class="w-full h-full object-cover cursor-pointer hover:opacity-95 transition" style="${window.getInventuraThumbFocusStyle ? window.getInventuraThumbFocusStyle(it) : 'object-position: 78% 18%; transform: scale(1.32); transform-origin: 78% 18%;'}" alt="Foto ${it.designation || ''}" title="Kliknutím rozbalíte a zvětšíte fotografii kontejneru" onclick="openInventuraPhotoEditor(${idx})">`
+                                                : `<div onclick="triggerAddSingleContainerPhotoToWebInventory(${idx})" class="w-full h-full flex flex-col items-center justify-center text-xs text-slate-200 cursor-pointer hover:bg-slate-800 gap-1 p-2 text-center"><span class="material-icons text-2xl text-amber-400">add_a_photo</span><span class="font-bold">Klikněte pro nahrání a načtení fotky</span></div>`
+                                            }
                                         </div>
-                                        <div class="flex-1 min-w-0 space-y-2">
-                                            <input type="text" value="${(it.designation || '').replace(/"/g, '&quot;')}" onchange="updateWebInventoryItemField(${idx}, 'designation', this.value)" placeholder="OVLU 251501-9" class="w-full font-mono font-black text-sm text-slate-900 border border-slate-300 rounded px-2.5 py-1.5 shadow-sm">
-                                            <div class="flex items-center gap-1.5">
-                                                <textarea rows="2" style="resize:none; line-height:1.25rem; height:2.85rem; overflow:hidden;" onchange="updateWebInventoryItemField(${idx}, 'description', this.value)" placeholder="šedý&#10;obytný" class="flex-1 text-xs font-semibold text-slate-800 bg-slate-50 border border-slate-200 rounded p-1.5 shadow-sm">${it.description || ''}</textarea>
-                                                <button type="button" onclick="removeWebInventoryItem(${idx})" class="bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 px-2.5 py-2.5 rounded text-xs font-black shadow-sm self-stretch flex items-center justify-center">✕</button>
+                                        <div class="flex-1 min-w-0 flex flex-col justify-between space-y-2.5">
+                                            <div class="flex items-center gap-2">
+                                                <input type="text" data-inv-desig-idx="${idx}" value="${(it.designation || '').replace(/"/g, '&quot;')}" oninput="updateWebInventoryItemFieldLive(${idx}, 'designation', this.value)" onchange="updateWebInventoryItemField(${idx}, 'designation', this.value)" placeholder="OVLU 251501-9 / OB 1101059" class="flex-1 font-mono font-black text-base md:text-lg text-slate-900 border-2 border-slate-300 focus:border-teal-600 rounded-lg px-3 py-2 shadow-sm">
+                                                <button type="button" onclick="reanalyzeSingleWebInventoryItem(${idx})" title="Načíst / znovu vyčíst označení tohoto kontejneru z fotky" class="bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-300 px-2.5 py-2 rounded-lg text-xs font-black shadow-sm flex items-center gap-1 whitespace-nowrap">
+                                                    <span class="material-icons text-sm">document_scanner</span> Načíst
+                                                </button>
+                                                <button type="button" onclick="triggerAddSingleContainerPhotoToWebInventory(${idx})" title="Nahrát novou fotku k tomuto kontejneru a načíst označení" class="bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 px-2.5 py-2 rounded-lg text-xs font-black shadow-sm flex items-center justify-center">
+                                                    <span class="material-icons text-sm">photo_camera</span>
+                                                </button>
+                                            </div>
+                                            <div class="flex items-stretch gap-2 flex-1">
+                                                <textarea rows="2" data-inv-desc-idx="${idx}" style="resize:none; line-height:1.35rem; min-height:3.4rem; overflow:hidden;" oninput="updateWebInventoryItemFieldLive(${idx}, 'description', this.value)" onchange="updateWebInventoryItemField(${idx}, 'description', this.value)" placeholder="šedý&#10;obytný" class="flex-1 text-sm font-bold text-slate-800 bg-slate-50 border border-slate-300 rounded-lg p-2.5 shadow-sm">${it.description || ''}</textarea>
+                                                <button type="button" onclick="removeWebInventoryItem(${idx})" title="Odebrat kontejner z inventury" class="bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 px-3.5 py-2.5 rounded-lg text-sm font-black shadow-sm flex items-center justify-center">✕</button>
                                             </div>
                                         </div>
                                     </div>
@@ -24524,7 +24782,7 @@ function buildShareTextSummary(type, id) {
     </script>
 
     <!-- ============================================================================ -->
-    <!-- MOBILNÍ APLIKACE PRO iPHONE — VÝHRADNĚ PRO ŘIDIČE (SEKCE PŘEPRAVA v492)      -->
+    <!-- MOBILNÍ APLIKACE PRO iPHONE — VÝHRADNĚ PRO ŘIDIČE (SEKCE PŘEPRAVA v493)      -->
     <!-- Zkrácená verze Přepravy: ostatní agendy jsou na iPhonu kompletně skryté.     -->
     <!-- ============================================================================ -->
     <style id="iphoneAppStyles">
@@ -24810,7 +25068,7 @@ function buildShareTextSummary(type, id) {
                     <span class="material-icons text-[#38BDF8] text-xl">speed</span>
                     <div>
                         <div class="font-black text-sm leading-tight text-white">Aktualizace</div>
-                        <div id="iosModalVersionBadge" class="text-[11px] text-[#94A3B8] font-bold">Přeprava • v 492</div>
+                        <div id="iosModalVersionBadge" class="text-[11px] text-[#94A3B8] font-bold">Přeprava • v 493</div>
                     </div>
                 </div>
                 <button type="button" onclick="closeIphoneInstallModal()" class="px-3 py-1.5 rounded-lg bg-[#334155] hover:bg-[#475569] text-white text-xs font-extrabold transition" title="Zavřít">
@@ -24852,7 +25110,7 @@ function buildShareTextSummary(type, id) {
 
                 <!-- Skrytý progress bar element pro zpětnou kompatibilitu -->
                 <div id="iosGhUpdateProgressBar" class="hidden"></div>
-                <div id="iosGhRemoteVerBadge" class="hidden">v 492</div>
+                <div id="iosGhRemoteVerBadge" class="hidden">v 493</div>
 
                 <!-- Stavový text pod tachometrem -->
                 <p id="iosGhUpdateStatusText" class="text-xs font-bold text-[#CBD5E1] min-h-[32px] flex items-center justify-center px-2">
@@ -25222,7 +25480,7 @@ function buildShareTextSummary(type, id) {
         };
 
         window.shareAndroidInstallWhatsApp = function() {
-            const ver = window.CURRENT_SW_VERSION_NAME || '492';
+            const ver = window.CURRENT_SW_VERSION_NAME || '493';
             const url = 'https://kont-premysl-sliva.github.io/Home_1/iphone/iphone.html?android=1&install=1';
             const txt = `Kontejnery Ostrava — Rychlá instalace mobilní aplikace pro Android přes prohlížeč Chrome bez APK (v ${ver}): ${url}`;
             window.open(`https://wa.me/?text=${encodeURIComponent(txt)}`, '_blank');
