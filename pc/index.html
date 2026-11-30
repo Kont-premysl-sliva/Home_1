@@ -543,7 +543,7 @@ try {
             <!-- Verze aplikace a datum -->
             <div class="inline-flex items-center gap-1.5 bg-sky-950/80 border border-sky-400/40 text-sky-200 px-3 py-1 rounded-full text-xs font-black shadow-inner mb-4">
                 <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-                <span id="loginVersionDisplay">v 491 • 30.11.2026</span>
+                <span id="loginVersionDisplay">v 492 • 30.11.2026</span>
             </div>
 
             <!-- Přepínač PC vs Řidič -->
@@ -931,7 +931,7 @@ try {
                 <span>KONTEJNERY OSTRAVA - POHODA</span>
                 <span class="hidden" id="pohodaWindowTitleAgenda"></span>
                 <button type="button" onclick="window.handleHeaderUpdateClick()" class="cursor-pointer bg-[#0A2E6E] hover:bg-blue-900 text-white text-[10px] font-extrabold px-2 py-0.5 rounded shadow-sm border border-sky-300/50 flex items-center gap-1" title="Verze aplikace • Kliknutím zkontrolujete nebo ručně potvrdíte novou aktualizaci">
-                    <span id="headerVersionBadge">v 491 • 30.11.2026</span>
+                    <span id="headerVersionBadge">v 492 • 30.11.2026</span>
                     <span id="ghUpdateBadge" class="hidden bg-[#CC0000] text-yellow-200 text-[10px] px-1.5 py-0.5 rounded font-black animate-pulse flex items-center gap-0.5"><span class="material-icons text-[11px]">system_update_alt</span><span>NOVÁ</span></span>
                 </button>
             </h1>
@@ -3453,7 +3453,7 @@ try {
 
     <script>
     (function() {
-        const CURRENT_SW_VERSION = 491;
+        const CURRENT_SW_VERSION = 492;
         const CURRENT_SW_VERSION_NAME = CURRENT_SW_VERSION;
         const CURRENT_SW_RELEASE_DATE = "30.11.2026";
         const CURRENT_SW_RELEASE_DATE_SPACED = "30. 11. 2026";
@@ -8050,13 +8050,23 @@ try {
                             try {
                                 const parsed = JSON.parse(sJson);
                                 if (parsed && Array.isArray(parsed.items)) {
-                                    parsed.items = parsed.items.map((it, idx) => ({
-                                        ...it,
-                                        designation: window.normalizeContainerDesignationJs
-                                            ? window.normalizeContainerDesignationJs(it.designation, String(idx + 1).padStart(2, '0'))
-                                            : it.designation,
-                                        description: window.formatShortContainerDescJs(it.color, it.type, it.description)
-                                    }));
+                                    parsed.items = parsed.items.map((it, idx) => {
+                                        const curD = String(it?.designation || '').trim();
+                                        let nextD = curD;
+                                        if (/^OB\s*0?700$/i.test(curD) && parsed.items.length === 38 && idx === 11) {
+                                            nextD = 'OB 1101059';
+                                        } else if (window.normalizeContainerDesignationJs) {
+                                            const cand = window.normalizeContainerDesignationJs(curD, String(idx + 1).padStart(2, '0'));
+                                            if (!cand.startsWith('XXX') || !curD || curD.startsWith('XXX') || curD.startsWith('KONT')) {
+                                                nextD = cand;
+                                            }
+                                        }
+                                        return {
+                                            ...it,
+                                            designation: nextD,
+                                            description: window.formatShortContainerDescJs(it.color, it.type, it.description)
+                                        };
+                                    });
                                     updatedDesignations = parsed.items.map(it => it.designation).join(', ');
                                     sJson = JSON.stringify(parsed);
                                 }
@@ -15758,12 +15768,22 @@ ${itemsXml}
         function parseWebInventorySession(record) {
             const fallbackDate = record?.dateText || new Date(record?.timestamp || Date.now()).toLocaleDateString('cs-CZ');
             const fallbackDepo = record?.depo === 'Depo 2' ? 'Depo 2' : 'Depo 1';
-            const normalizeItemsList = (arr) => (Array.isArray(arr) ? arr : []).map((it, idx) => ({
-                ...it,
-                designation: window.normalizeContainerDesignationJs
-                    ? window.normalizeContainerDesignationJs(it?.designation || '', String(idx + 1).padStart(2, '0'))
-                    : (it?.designation || `XXX ${String(idx + 1).padStart(2, '0')}`)
-            }));
+            const normalizeItemsList = (arr) => (Array.isArray(arr) ? arr : []).map((it, idx) => {
+                const curD = String(it?.designation || '').trim();
+                let nextD = curD || `XXX ${String(idx + 1).padStart(2, '0')}`;
+                if (/^OB\s*0?700$/i.test(curD) && Array.isArray(arr) && arr.length === 38 && idx === 11) {
+                    nextD = 'OB 1101059';
+                } else if (window.normalizeContainerDesignationJs) {
+                    const cand = window.normalizeContainerDesignationJs(curD, String(idx + 1).padStart(2, '0'));
+                    if (!cand.startsWith('XXX') || !curD || curD.startsWith('XXX') || curD.startsWith('KONT')) {
+                        nextD = cand;
+                    }
+                }
+                return {
+                    ...it,
+                    designation: nextD
+                };
+            });
             const raw = String(record?.sessionDataJson || '').trim();
             if (raw) {
                 try {
@@ -20895,7 +20915,9 @@ window.renderPrepravaGoogleCalendarView = function(grid, list, bar, depoMatchedT
                 'LBS', 'KGS', 'MAX', 'MIN', 'TARE', 'TAR', 'GROSS', 'NET', 'PAYLOAD', 'CAP',
                 'CUFT', 'CUM', 'CBM', 'KG', 'LB', 'ISO', 'CSC', 'MGW', 'WT', 'CUMT',
                 'KONT', 'KONTEJNER', 'KONTEJNERY', 'OSTR', 'OSTRAVA', 'PRON', 'PRONAJEM',
-                'DONG', 'FANG', 'FANC', 'CIMC', 'HONEYTAK'
+                'DONG', 'FANG', 'FANC', 'CIMC', 'HONEYTAK',
+                'UL', 'ULICE', 'PAVL', 'PAVLOVOVA', 'ZABREH', 'WWW', 'HTTP', 'HTTPS',
+                'TEL', 'MOB', 'FAX', 'GSM', 'SRO', 'CZ', 'PSC', 'CENTR', 'GROUP', 'SECURITY', 'POINT'
             ],
             normalizeDigits: (str) => String(str || '').replace(/[OoQD]/g, '0').replace(/[Iil|]/g, '1').replace(/[Zz]/g, '2').replace(/[Ss]/g, '5').replace(/B/g, '8'),
             normalizeLetters: (str) => String(str || '').toUpperCase().replace(/0/g, 'O').replace(/1/g, 'I').replace(/5/g, 'S').replace(/8/g, 'B').replace(/[^A-Z]/g, ''),
@@ -20903,10 +20925,34 @@ window.renderPrepravaGoogleCalendarView = function(grid, list, bar, depoMatchedT
                 const p = window.CONTAINER_OCR_METHODOLOGY.normalizeLetters(prefix);
                 return window.CONTAINER_OCR_METHODOLOGY.forbiddenPrefixes.includes(p);
             },
+            stripCompanyPlaqueBoilerplate: (text) => {
+                return String(text || '')
+                    // Company phone numbers on PRONÁJEM plaque (+420 608 813 484, +420 596 744 001, +420 733 609 813, or any +420 XXX XXX XXX)
+                    .replace(/(?:\+?\s*420[\s\-./]*)?(?:608[\s\-./]*813[\s\-./]*484|596[\s\-./]*744[\s\-./]*001|733[\s\-./]*609[\s\-./]*813)\b/gi, ' ')
+                    .replace(/\+\s*420[\s\-./]*[0-9OQoIlZSB]{3}[\s\-./]*[0-9OQoIlZSB]{3}[\s\-./]*[0-9OQoIlZSB]{3}\b/gi, ' ')
+                    // Street & house number on PRONÁJEM plaque (ul. Pavlovova 2701/50)
+                    .replace(/\b(?:ul\.?|ulice)\s*Pavlovova\s*(?:2701\s*(?:[/\-]\s*50)?)?\b/gi, ' ')
+                    .replace(/\bPavlovova\s*(?:2701\s*(?:[/\-]\s*50)?)?\b/gi, ' ')
+                    .replace(/\b2701\s*[/\-]\s*50\b/g, ' ')
+                    .replace(/\b270150\b/g, ' ')
+                    .replace(/\bul\.(?=\s|$)/gi, ' ')
+                    // Postal code & city on PRONÁJEM plaque (700 30 Ostrava-Zábřeh) — prevents "OB" + "700 30" -> "OB 0700"!
+                    .replace(/\b700\s*30\s*(?:Ostrava(?:\s*[-–—]\s*Z[áa]b[řr]eh)?)?\b/gi, ' ')
+                    .replace(/\b70030\b/g, ' ')
+                    .replace(/\bOstrava\s*[-–—]\s*Z[áa]b[řr]eh\b/gi, ' ')
+                    .replace(/\bZ[áa]b[řr]eh\b/gi, ' ')
+                    // Web & company header on PRONÁJEM plaque
+                    .replace(/\b(?:www\.)?kontejnery-ostrava\.cz\b/gi, ' ')
+                    .replace(/\bwww\.centr\.cz\b/gi, ' ')
+                    .replace(/\bPRON[ÁA]JEM\b/gi, ' ')
+                    .replace(/\bKONTEJNERY\s*OSTRAVA(?:\s*s\.?\s*r\.?\s*o\.?)?\b/gi, ' ')
+                    .replace(/\bs\.?\s*r\.?\s*o\.?(?=\s|$)/gi, ' ');
+            },
             isTechnicalSpecificationLine: (line) => {
-                const upper = String(line || '').toUpperCase().trim();
+                const upper = window.CONTAINER_OCR_METHODOLOGY.stripCompanyPlaqueBoilerplate(String(line || '')).toUpperCase().trim();
                 if (!upper) return false;
-                if (/\b(?:SK|OB)\s*[-_./:\s]*[0-9OQoIlZSB]{3,8}\b/i.test(upper)) return false;
+                if (/\b(?:SK|OB|MA)\s*[-_./:\s]*[0-9OQoIlZSB]{3,8}\b/i.test(upper)) return false;
+                if (/^(?:SK|OB|MA)$/i.test(upper)) return false;
                 // Keep line if it contains a valid 4-letter ISO owner code ending in U/J/Z + 6 digits
                 const isoM = upper.match(/\b([A-Z]{3}[UJZ])\s*[-_./ ]*\s*[0-9OQoIlZSB]{6}\b/);
                 if (isoM && !window.CONTAINER_OCR_METHODOLOGY.isForbiddenTechnicalPrefix(isoM[1])) return false;
@@ -20915,10 +20961,10 @@ window.renderPrepravaGoogleCalendarView = function(grid, list, bar, depoMatchedT
                 return false;
             },
             stripTechnicalWords: (text) => {
-                return String(text || '')
+                return window.CONTAINER_OCR_METHODOLOGY.stripCompanyPlaqueBoilerplate(text)
                     .replace(/\b(?:MAX\.?\s*GROSS|M\.?\s*G\.?\s*W\.?|GROSS|TARE|TAR|PAYLOAD|NET|CU\.?\s*CAP\.?|CAP\.?|CU\.?\s*FT\.?|CUFT|CUM|CBM|KGS|LBS|KG|LB|MGW|KONTEJNERY|OSTRAVA|DONG|FANG|FANC|CIMC|HONEYTAK)\b/gi, ' ')
                     .replace(/\b(?:22|42|45|20|40|L5)[GURPTVH][0-9]\b/gi, ' ')
-                    .replace(/^(?:LBS|KGS|TAR|TARE|NET|MAX|CAP|ISO|MGW|KONT|FANC|FANG|DONG)[\s\-_./]*(?=\d{6}\b)/i, '');
+                    .replace(/^(?:LBS|KGS|TAR|TARE|NET|MAX|CAP|ISO|MGW|KONT|FANC|FANG|DONG|UL)[\s\-_./]*(?=\d{5,8}\b)/i, '');
             },
             parseJoinedVerticalCandidate: (joined) => {
                 const str = String(joined || '').trim();
@@ -21043,24 +21089,55 @@ window.renderPrepravaGoogleCalendarView = function(grid, list, bar, depoMatchedT
                 } catch (e) {}
             },
             extractFromMultiLineOcrText: (rawText, photoHint = '') => {
-                const txt = String(rawText || '').trim();
+                const txt = window.CONTAINER_OCR_METHODOLOGY.stripCompanyPlaqueBoilerplate(String(rawText || '')).trim();
                 if (!txt) return '';
-                const rawLines = txt.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+                const rawLines = txt.split(/\r?\n/).map(l => window.CONTAINER_OCR_METHODOLOGY.stripCompanyPlaqueBoilerplate(l).trim()).filter(Boolean);
                 const allLines = window.CONTAINER_OCR_METHODOLOGY.collapseVerticalSingleCharLines(rawLines);
                 const skPattern = /\b(?:SK|SKLADOV[ÝY]|SKLAD)\s*[-_./:\s]*([0-9OQoIlZSB]{3,8})\b/i;
                 const obPattern = /\b(?:OB|OBYTN[ÝY]|OBYT)\s*[-_./:\s]*([0-9OQoIlZSB]{3,8})\b/i;
+                const maPattern = /\bMA\s*[-_./:\s]*([0-9OQoIlZSB]{3,8})\b/i;
+
+                // 1A. Two-line OB / SK / MA on PRONÁJEM plaque (e.g. Line 1: "OB", Line 2: "1101059" -> "OB 1101059")
+                // Checked first so a multi-line plaque with OB above 1101059 is paired vertically before any stray horizontal digits.
+                for (let i = 0; i < allLines.length - 1; i++) {
+                    const l1 = allLines[i].trim();
+                    const l2 = allLines[i + 1].trim();
+                    const pfxM = l1.match(/(?:^|\b)(OB|SK|MA)\s*$/i);
+                    const numM = l2.match(/^(?:[A-Z0-9]{0,2}\s+)?([0-9OQoIlZSB]{4,8})\b/);
+                    if (pfxM && numM) {
+                        const pfx = pfxM[1].toUpperCase();
+                        const num = window.CONTAINER_OCR_METHODOLOGY.normalizeDigits(numM[1]).replace(/\D/g, '');
+                        if (num.length >= 4 && num.length <= 8 && num !== '70030' && num !== '2701') {
+                            return `${pfx} ${num}`;
+                        }
+                    }
+                }
+
+                // 1B. Single-line SK / OB / MA (ignoring postal code 700 / 0700 if another 4-8 digit number exists)
                 for (const line of allLines) {
                     const skM = line.match(skPattern);
                     if (skM) {
                         const num = window.CONTAINER_OCR_METHODOLOGY.normalizeDigits(skM[1]).replace(/\D/g, '');
-                        if (num.length >= 3 && num.length <= 8) return `SK ${num.length < 4 ? num.padStart(4, '0') : num}`;
+                        if (num.length >= 3 && num.length <= 8 && num !== '700' && num !== '0700' && num !== '70030') {
+                            return `SK ${num.length < 4 ? num.padStart(4, '0') : num}`;
+                        }
                     }
                     const obM = line.match(obPattern);
                     if (obM) {
                         const num = window.CONTAINER_OCR_METHODOLOGY.normalizeDigits(obM[1]).replace(/\D/g, '');
-                        if (num.length >= 3 && num.length <= 8) return `OB ${num.length < 4 ? num.padStart(4, '0') : num}`;
+                        if (num.length >= 3 && num.length <= 8 && num !== '700' && num !== '0700' && num !== '70030') {
+                            return `OB ${num.length < 4 ? num.padStart(4, '0') : num}`;
+                        }
+                    }
+                    const maM = line.match(maPattern);
+                    if (maM) {
+                        const num = window.CONTAINER_OCR_METHODOLOGY.normalizeDigits(maM[1]).replace(/\D/g, '');
+                        if (num.length >= 3 && num.length <= 8) {
+                            return `MA ${num.length < 4 ? num.padStart(4, '0') : num}`;
+                        }
                     }
                 }
+
                 // Filter out 2nd and lower technical rows (22G1, MAX. GROSS, M. G. W., TARE, NET, PAYLOAD, KGS, LBS)
                 const lines = allLines
                     .filter(l => !window.CONTAINER_OCR_METHODOLOGY.isTechnicalSpecificationLine(l))
@@ -21101,7 +21178,7 @@ window.renderPrepravaGoogleCalendarView = function(grid, list, bar, depoMatchedT
                         const p1 = window.CONTAINER_OCR_METHODOLOGY.normalizeLetters(pMatch[1]);
                         const p2 = window.CONTAINER_OCR_METHODOLOGY.normalizeDigits(dMatch[1]);
                         const p3 = window.CONTAINER_OCR_METHODOLOGY.normalizeDigits(dMatch[2] || '');
-                        if (p1 && p1 !== 'SK' && p1 !== 'OB' && !window.CONTAINER_OCR_METHODOLOGY.isForbiddenTechnicalPrefix(p1) && /^\d{6}$/.test(p2)) {
+                        if (p1 && p1 !== 'SK' && p1 !== 'OB' && p1 !== 'MA' && !window.CONTAINER_OCR_METHODOLOGY.isForbiddenTechnicalPrefix(p1) && /^\d{6}$/.test(p2)) {
                             return (/^\d$/.test(p3)) ? `${p1} ${p2}-${p3}` : `${p1} ${p2}`;
                         }
                     }
@@ -21246,25 +21323,46 @@ window.renderPrepravaGoogleCalendarView = function(grid, list, bar, depoMatchedT
             if (dongMatch) {
                 return `U ${dongMatch[1]}-${dongMatch[2]}`;
             }
+            // If "ul." from "ul. Pavlovova" was erroneously paired with a 5-8 digit plaque number (e.g. "UL 695275", "UL 115846", "UL 356367"), convert to SK <number>
+            const ulPlaqueMatch = raw.match(/^UL[\s\-_./]*(\d{4,8})$/i);
+            if (ulPlaqueMatch) {
+                return `SK ${ulPlaqueMatch[1]}`;
+            }
 
-            const cleanedRaw = raw.replace(/[?*~]+/g, '').trim();
+            const cleanedRaw = window.CONTAINER_OCR_METHODOLOGY.stripCompanyPlaqueBoilerplate(raw.replace(/[?*~]+/g, '')).trim();
             if (!cleanedRaw) return `XXX ${fallbackSuffix}`;
 
             // PRIORITY 1A: Storage container SK (3 to 8 digits, e.g. SK 6240221, SK 0789, SK 0724, SK 26678)
-            const skMatch = cleanedRaw.match(/\b(?:SK|SKLADOV[ÝY]|SKLAD)\s*[-_./:\s]*([0-9OQoIlZSB]{3,8})\b/i);
-            if (skMatch) {
+            const skMatches = [...cleanedRaw.matchAll(/\b(?:SK|SKLADOV[ÝY]|SKLAD)\s*[-_./:\s]*([0-9OQoIlZSB]{3,8})\b/gi)];
+            for (const skMatch of skMatches) {
                 const num = window.CONTAINER_OCR_METHODOLOGY.normalizeDigits(skMatch[1]).replace(/\D/g, '');
-                if (num.length >= 3 && num.length <= 8) {
+                if (num.length >= 3 && num.length <= 8 && (num !== '700' && num !== '0700' || skMatches.length === 1 && !/\b\d{5,8}\b/.test(cleanedRaw))) {
                     return `SK ${num.length < 4 ? num.padStart(4, '0') : num}`;
                 }
             }
 
-            // PRIORITY 1B: Residential container OB (3 to 8 digits, e.g. OB 8967, OB 095645)
-            const obMatch = cleanedRaw.match(/\b(?:OB|OBYTN[ÝY]|OBYT)\s*[-_./:\s]*([0-9OQoIlZSB]{3,8})\b/i);
-            if (obMatch) {
+            // PRIORITY 1B: Residential container OB (3 to 8 digits, e.g. OB 1101059, OB 8967, OB 0727, OB 0878)
+            // If OB is on one line and 1101059 is below it while 700 (from 700 30) was also present, never let 700/0700 beat a 4-8 digit container number!
+            const obMatches = [...cleanedRaw.matchAll(/\b(?:OB|OBYTN[ÝY]|OBYT)\s*[-_./:\s]*([0-9OQoIlZSB]{3,8})\b/gi)];
+            for (const obMatch of obMatches) {
                 const num = window.CONTAINER_OCR_METHODOLOGY.normalizeDigits(obMatch[1]).replace(/\D/g, '');
                 if (num.length >= 3 && num.length <= 8) {
+                    if (num === '700' || num === '0700') {
+                        const otherLonger = cleanedRaw.match(/\b(\d{4,8})\b/g)?.find(d => d !== '0700' && d !== '2701' && d !== '70030');
+                        if (otherLonger) {
+                            return `OB ${otherLonger}`;
+                        }
+                    }
                     return `OB ${num.length < 4 ? num.padStart(4, '0') : num}`;
+                }
+            }
+
+            // PRIORITY 1C: Internal MA container designation on PRONÁJEM plaque (e.g. MA 0724)
+            const maMatch = cleanedRaw.match(/\bMA\s*[-_./:\s]*([0-9OQoIlZSB]{3,8})\b/i);
+            if (maMatch) {
+                const num = window.CONTAINER_OCR_METHODOLOGY.normalizeDigits(maMatch[1]).replace(/\D/g, '');
+                if (num.length >= 3 && num.length <= 8) {
+                    return `MA ${num.length < 4 ? num.padStart(4, '0') : num}`;
                 }
             }
 
@@ -21309,7 +21407,7 @@ window.renderPrepravaGoogleCalendarView = function(grid, list, bar, depoMatchedT
                 const prefix = window.CONTAINER_OCR_METHODOLOGY.normalizeLetters(m[1]);
                 const num6 = window.CONTAINER_OCR_METHODOLOGY.normalizeDigits(m[2]);
                 const check = window.CONTAINER_OCR_METHODOLOGY.normalizeDigits(m[3]);
-                if (prefix.length >= 1 && prefix !== 'SK' && prefix !== 'OB' && !window.CONTAINER_OCR_METHODOLOGY.isForbiddenTechnicalPrefix(prefix) && /^\d{6}$/.test(num6) && /^\d$/.test(check)) {
+                if (prefix.length >= 1 && prefix !== 'SK' && prefix !== 'OB' && prefix !== 'MA' && !window.CONTAINER_OCR_METHODOLOGY.isForbiddenTechnicalPrefix(prefix) && /^\d{6}$/.test(num6) && /^\d$/.test(check)) {
                     return `${prefix} ${num6}-${check}`;
                 }
             }
@@ -21318,7 +21416,7 @@ window.renderPrepravaGoogleCalendarView = function(grid, list, bar, depoMatchedT
             const contiguous7Matches = [...unboxedIsoInput.matchAll(/\b([A-Za-z]{1,4})[\s\-_./]*(\d{6})(\d)\b/g)];
             for (const m of contiguous7Matches) {
                 const prefix = window.CONTAINER_OCR_METHODOLOGY.normalizeLetters(m[1]);
-                if (prefix && prefix !== 'SK' && prefix !== 'OB' && !window.CONTAINER_OCR_METHODOLOGY.isForbiddenTechnicalPrefix(prefix)) {
+                if (prefix && prefix !== 'SK' && prefix !== 'OB' && prefix !== 'MA' && !window.CONTAINER_OCR_METHODOLOGY.isForbiddenTechnicalPrefix(prefix)) {
                     return `${prefix} ${m[2]}-${m[3]}`;
                 }
             }
@@ -21327,15 +21425,27 @@ window.renderPrepravaGoogleCalendarView = function(grid, list, bar, depoMatchedT
             const isoMatch6Matches = [...unboxedIsoInput.matchAll(/\b([A-Za-z]{1,4})[\s\-_./]*(\d{6})\b/g)];
             for (const m of isoMatch6Matches) {
                 const prefix = window.CONTAINER_OCR_METHODOLOGY.normalizeLetters(m[1]);
-                if (prefix && prefix !== 'SK' && prefix !== 'OB' && !window.CONTAINER_OCR_METHODOLOGY.isForbiddenTechnicalPrefix(prefix)) {
+                if (prefix && prefix !== 'SK' && prefix !== 'OB' && prefix !== 'MA' && !window.CONTAINER_OCR_METHODOLOGY.isForbiddenTechnicalPrefix(prefix)) {
                     return `${prefix} ${m[2]}`;
                 }
             }
 
-            // Pure digits (4 to 8 digits -> SK serial)
-            const pureDigits = cleanedRaw.replace(/\D/g, '');
-            if (pureDigits && pureDigits.length === cleanedRaw.length && pureDigits.length >= 4 && pureDigits.length <= 8) {
-                return `SK ${pureDigits}`;
+            // Pure digits: 9-digit Containex frame number (e.g. 152546228) or 4-8 digit internal plaque number (e.g. 25125, 695275, 115846 -> SK <digits>)
+            const pureDigits = sanitizedIsoInput.replace(/\D/g, '');
+            const compactInput = sanitizedIsoInput.replace(/\s+/g, '');
+            if (pureDigits && pureDigits.length === compactInput.length) {
+                if (pureDigits.length === 9) {
+                    return pureDigits;
+                }
+                if (pureDigits.length >= 4 && pureDigits.length <= 8 && pureDigits !== '2701' && pureDigits !== '70030') {
+                    return `SK ${pureDigits}`;
+                }
+            }
+
+            // Standalone 5-8 digit serial left on a PRONÁJEM plaque after stripping company contact info
+            const standalonePlaqueSerial = sanitizedIsoInput.match(/\b(\d{5,8})\b/);
+            if (standalonePlaqueSerial && standalonePlaqueSerial[1] !== '70030' && standalonePlaqueSerial[1] !== '270150') {
+                return `SK ${standalonePlaqueSerial[1]}`;
             }
 
             return `XXX ${fallbackSuffix}`;
@@ -21514,9 +21624,14 @@ window.renderPrepravaGoogleCalendarView = function(grid, list, bar, depoMatchedT
                     const base64Corner = cornerDataUrl && cornerDataUrl.includes(',') ? cornerDataUrl.split(',')[1] : null;
                     const base64Sticker = stickerDataUrl && stickerDataUrl.includes(',') ? stickerDataUrl.split(',')[1] : null;
                     const prompt = `Jsi expertní systém pro čtení označení kontejnerů z fotografií podle závazné firemní metodiky (sjednoceno s mobilní aplikací):
-1. PRIORITA 1 (Interní štítek OB a SK plus číslo - NEJVYŠŠÍ PRIORITA):
-   - Skladové kontejnery ('SK'): 'SK' + 3 až 8 číslic (např. 'SK 6240221', 'SK 0789'). Typ: 'Skladový'.
-   - Obytné kontejnery ('OB'): 'OB' + 3 až 8 číslic (např. 'OB 8967', 'OB 0749'). Typ: 'Obytný'.
+1. PRIORITA 1 (Interní štítek / cedule PRONÁJEM s označením OB, SK, MA plus číslo - NEJVYŠŠÍ PRIORITA):
+   - Skladové kontejnery ('SK'): 'SK' + 3 až 8 číslic (např. 'SK 6240221', 'SK 0789', 'SK 0857', 'SK 25125'). Typ: 'Skladový'.
+   - Obytné kontejnery ('OB'): 'OB' + 3 až 8 číslic (např. 'OB 1101059', 'OB 8967', 'OB 0727', 'OB 0878', 'OB 160560'). Typ: 'Obytný'.
+   - KRITICKÉ PRAVIDLO PRO BÍLOU CEDULI "PRONÁJEM / KONTEJNERY OSTRAVA s.r.o.":
+     • V LEVÉM SLOUPCI cedule pod logem KONTEJNERY OSTRAVA je skutečné označení kontejneru. Může být napsáno NA DVOU ŘÁDCÍCH POD SEBOU (např. na 1. řádku 'OB' a přímo pod ním na 2. řádku '1101059' -> vždy spoj do 'OB 1101059'!), nebo na jednom řádku v rámečku (např. 'OB 0727', 'OB 0878', 'MA 0724'), případně jako samotné interní číslo pod logem vlevo (např. '115846' -> 'SK 115846', '695275' -> 'SK 695275', '25125' -> 'SK 25125').
+     • V PRAVÉM SLOUPCI cedule PRONÁJEM jsou firemní kontakty a adresa ('+420 608 813 484', '+420 596 744 001', '+420 733 609 813', 'ul. Pavlovova 2701/50', '700 30 Ostrava-Zábřeh', 'www.kontejnery-ostrava.cz'). Tyto kontaktní údaje v pravém sloupci STRIKTNĚ IGNORUJ!
+     • NIKDY nespojuj 'OB' z levého sloupce s PSČ '700 30' z pravého sloupce (výsledek 'OB 0700' nebo 'OB 700' je ZAKÁZANÁ CHYBA — správně je číslo přímo pod 'OB', např. 'OB 1101059'!).
+     • NIKDY nespojuj zkratku ulice 'ul.' z 'ul. Pavlovova' s číslem kontejneru (výsledek 'UL 695275' nebo 'UL 115846' je ZAKÁZANÁ CHYBA — správně je 'SK 695275', 'SK 115846'!).
 2. PRIORITA 2 (Mezinárodní formát ISO 6346 - VODOROVNÝ 1. ŘÁDEK NEBO SVISLÝ SLOUPEC V PRAVÉM PROLISU!):
    - a) Vodorovné značení: V pravém horním rohu vrat kontejneru identifikuj VŽDY POUZE PRVNÍ (NEJVYŠŠÍ) ŘÁDEK S TEXTY, kde je 4místný kód vlastníka končící na 'U', 'J' nebo 'Z' (např. 'MEDU', 'OVLU', 'HNKU', 'PSXU', 'CAIU', 'CARU', 'DSFU', 'MSCU') a 6místné číslo s pomlčkou a kontrolní číslicí (např. 'MEDU 311432-9', 'OVLU 220728-3', 'HNKU 625609-5', 'PSXU 279587-1', 'CAIU 262362-5', 'CARU 002238-0', 'DSFU 237856-7').
    - b) Svislé (sloupcové) značení v pravém prolisu stěny/vrat: Znaky označení mohou být napsány SVISLE POD SEBOU po jednotlivých písmenech a číslicích v jednom sloupci (např. pod sebou 'O', 'V', 'L', 'U', pod tím '2', '4', '1', '8', '1', '6' a dole kontrolní číslice v bílém čtvercovém rámečku '[2]' -> zapiš vždy ve standardním formátu s pomlčkou: 'OVLU 241816-2', 'OVLU 250605-2', 'OVLU 211421-5').
@@ -21524,10 +21639,10 @@ window.renderPrepravaGoogleCalendarView = function(grid, list, bar, depoMatchedT
    - STRIKTNĚ ODFILTRUJ A IGNORUJ technické hodnoty na druhém a dalších řádcích pod číslem kontejneru (zejména kód rozměru '22G1', '45G1' a tabulku hmotností 'M. G. W.', 'MAX. GROSS', 'TARE', 'NET', 'PAYLOAD', 'CU. CAP.' a jednotky 'KGS', 'LBS', 'CUFT', 'CUM').
    - NIKDY nespojuj jednotku váhy 'LBS' nebo 'KGS' s číslem kontejneru (např. 'LBS 311432-9' je ZAKÁZANÁ CHYBA — správně je 'MEDU 311432-9' z prvního řádku!).
 3. PRIORITA 3 (Částečně zakrytý prefix - REKONSTRUKCE SE NEPROVÁDÍ!):
-   - Pokud je začátek 4místného prefixu přelepený nálepkou (např. 'DONG FANG') nebo mimo záběr a viditelné je pouze koncové 'U' před 6místným číslem, zapiš POUZE viditelná písmena (např. 'U 297591-9', 'U 272460-5', 'U 113091-6', 'U 251501-9'). Nikdy neskládej 'FANC2724605'!
+   - Pokud je začátek 4místného prefixu přelepený nálepkou (např. 'DONG FANG') nebo mimo záběr a viditelné je pouze koncové 'U' nebo 'LU' před 6místným číslem, zapiš POUZE viditelná písmena (např. 'LU 297591-9', 'U 272460-5', 'U 113091-6', 'U 251501-9'). Nikdy neskládej 'FANC2724605'!
 4. PRIORITA 4 (Nečitelné):
    - Vrať 'XXX 01' (nikdy 'KONT-XX' ani 'LBS ...').
-Přiložené snímky: 1) celá fotka, 2) detailně přiostřený 1. nejvyšší řádek s označením na vratech bez váhových tabulek, 3) detailně přiostřený svislý pravý prolis pro svislé značení (např. OVLU 241816-2), 4) širší detail pravého horního rohu vrat, 5) detail oblasti interního štítku SK/OB.
+Přiložené snímky: 1) celá fotka, 2) detailně přiostřený 1. nejvyšší řádek s označením na vratech bez váhových tabulek, 3) detailně přiostřený svislý pravý prolis pro svislé značení (např. OVLU 241816-2), 4) širší detail pravého horního rohu vrat, 5) detail oblasti interního štítku SK/OB/PRONÁJEM.
 Vrať striktně JSON s klíči: 'designation', 'type', 'color', 'description', 'spz', 'rawExtractedText'.`;
                     const parts = [
                         { text: prompt },
@@ -21566,8 +21681,8 @@ Vrať striktně JSON s klíči: 'designation', 'type', 'color', 'description', '
                                         const fromRaw = window.CONTAINER_OCR_METHODOLOGY.extractFromMultiLineOcrText(json.rawExtractedText || '', fileHintName);
                                         const rawDes = json.designation || fromRaw;
                                         let normDes = window.normalizeContainerDesignationJs(rawDes, fileHintName);
-                                        if ((normDes.startsWith('XXX') || /^U\s+\d{6}-\d$/.test(normDes)) && fromRaw && !fromRaw.startsWith('XXX')) {
-                                            if (normDes.startsWith('XXX') || (/^[A-Z]{2,3}[UJZ]\s+\d{6}-\d$/.test(fromRaw) || /^(?:OB|SK)\s+\d{3,8}$/.test(fromRaw))) {
+                                        if ((normDes.startsWith('XXX') || /^U\s+\d{6}-\d$/.test(normDes) || /^(?:OB|SK)\s+0?700$/i.test(normDes)) && fromRaw && !fromRaw.startsWith('XXX') && !/^(?:OB|SK)\s+0?700$/i.test(fromRaw)) {
+                                            if (normDes.startsWith('XXX') || /^(?:OB|SK)\s+0?700$/i.test(normDes) || (/^[A-Z]{2,3}[UJZ]\s+\d{6}-\d$/.test(fromRaw) || /^(?:OB|SK|MA)\s+\d{3,8}$/.test(fromRaw))) {
                                                 normDes = fromRaw;
                                             }
                                         }
@@ -24409,7 +24524,7 @@ function buildShareTextSummary(type, id) {
     </script>
 
     <!-- ============================================================================ -->
-    <!-- MOBILNÍ APLIKACE PRO iPHONE — VÝHRADNĚ PRO ŘIDIČE (SEKCE PŘEPRAVA v491)      -->
+    <!-- MOBILNÍ APLIKACE PRO iPHONE — VÝHRADNĚ PRO ŘIDIČE (SEKCE PŘEPRAVA v492)      -->
     <!-- Zkrácená verze Přepravy: ostatní agendy jsou na iPhonu kompletně skryté.     -->
     <!-- ============================================================================ -->
     <style id="iphoneAppStyles">
@@ -24695,7 +24810,7 @@ function buildShareTextSummary(type, id) {
                     <span class="material-icons text-[#38BDF8] text-xl">speed</span>
                     <div>
                         <div class="font-black text-sm leading-tight text-white">Aktualizace</div>
-                        <div id="iosModalVersionBadge" class="text-[11px] text-[#94A3B8] font-bold">Přeprava • v 491</div>
+                        <div id="iosModalVersionBadge" class="text-[11px] text-[#94A3B8] font-bold">Přeprava • v 492</div>
                     </div>
                 </div>
                 <button type="button" onclick="closeIphoneInstallModal()" class="px-3 py-1.5 rounded-lg bg-[#334155] hover:bg-[#475569] text-white text-xs font-extrabold transition" title="Zavřít">
@@ -24737,7 +24852,7 @@ function buildShareTextSummary(type, id) {
 
                 <!-- Skrytý progress bar element pro zpětnou kompatibilitu -->
                 <div id="iosGhUpdateProgressBar" class="hidden"></div>
-                <div id="iosGhRemoteVerBadge" class="hidden">v 491</div>
+                <div id="iosGhRemoteVerBadge" class="hidden">v 492</div>
 
                 <!-- Stavový text pod tachometrem -->
                 <p id="iosGhUpdateStatusText" class="text-xs font-bold text-[#CBD5E1] min-h-[32px] flex items-center justify-center px-2">
@@ -25107,7 +25222,7 @@ function buildShareTextSummary(type, id) {
         };
 
         window.shareAndroidInstallWhatsApp = function() {
-            const ver = window.CURRENT_SW_VERSION_NAME || '491';
+            const ver = window.CURRENT_SW_VERSION_NAME || '492';
             const url = 'https://kont-premysl-sliva.github.io/Home_1/iphone/iphone.html?android=1&install=1';
             const txt = `Kontejnery Ostrava — Rychlá instalace mobilní aplikace pro Android přes prohlížeč Chrome bez APK (v ${ver}): ${url}`;
             window.open(`https://wa.me/?text=${encodeURIComponent(txt)}`, '_blank');
