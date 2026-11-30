@@ -541,7 +541,7 @@ try {
             <!-- Verze aplikace a datum -->
             <div class="inline-flex items-center gap-1.5 bg-sky-950/80 border border-sky-400/40 text-sky-200 px-3 py-1 rounded-full text-xs font-black shadow-inner mb-4">
                 <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-                <span id="loginVersionDisplay">v 490 • 30.11.2026</span>
+                <span id="loginVersionDisplay">v 491 • 30.11.2026</span>
             </div>
 
             <!-- Přepínač PC vs Řidič -->
@@ -929,7 +929,7 @@ try {
                 <span>KONTEJNERY OSTRAVA - POHODA</span>
                 <span class="hidden" id="pohodaWindowTitleAgenda"></span>
                 <button type="button" onclick="window.handleHeaderUpdateClick()" class="cursor-pointer bg-[#0A2E6E] hover:bg-blue-900 text-white text-[10px] font-extrabold px-2 py-0.5 rounded shadow-sm border border-sky-300/50 flex items-center gap-1" title="Verze aplikace • Kliknutím zkontrolujete nebo ručně potvrdíte novou aktualizaci">
-                    <span id="headerVersionBadge">v 490 • 30.11.2026</span>
+                    <span id="headerVersionBadge">v 491 • 30.11.2026</span>
                     <span id="ghUpdateBadge" class="hidden bg-[#CC0000] text-yellow-200 text-[10px] px-1.5 py-0.5 rounded font-black animate-pulse flex items-center gap-0.5"><span class="material-icons text-[11px]">system_update_alt</span><span>NOVÁ</span></span>
                 </button>
             </h1>
@@ -1776,7 +1776,16 @@ try {
                         <span class="material-icons text-sm">flip</span> Zrcadlit
                     </button>
                 </div>
-                <div class="flex items-center gap-1.5">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                    <button type="button" onclick="cpeZoom(-0.25)" class="bg-white hover:bg-slate-200 border border-slate-300 px-2.5 py-1.5 rounded font-bold flex items-center gap-1 shadow-sm" title="Oddálit fotografii">
+                        <span class="material-icons text-sm">zoom_out</span> -
+                    </button>
+                    <button type="button" onclick="cpeZoomReset()" id="cpeZoomLabelBtn" class="bg-sky-50 hover:bg-sky-100 text-sky-900 border border-sky-300 px-2.5 py-1.5 rounded font-black flex items-center gap-1 shadow-sm" title="Resetovat zvětšení na 100 %">
+                        100 %
+                    </button>
+                    <button type="button" onclick="cpeZoom(0.25)" class="bg-white hover:bg-slate-200 border border-slate-300 px-2.5 py-1.5 rounded font-bold flex items-center gap-1 shadow-sm" title="Přiblížit / zvětšit fotografii">
+                        <span class="material-icons text-sm">zoom_in</span> +
+                    </button>
                     <button type="button" onclick="cpeCropCenterSquare()" class="bg-white hover:bg-slate-200 border border-slate-300 px-2.5 py-1.5 rounded font-bold flex items-center gap-1 shadow-sm">
                         <span class="material-icons text-sm">crop_square</span> 1:1
                     </button>
@@ -1791,14 +1800,20 @@ try {
                     </button>
                 </div>
             </div>
-            <div class="flex-1 bg-slate-900/90 p-4 flex items-center justify-center overflow-auto min-h-[300px]">
-                <canvas id="cpeCanvas" class="max-h-[55vh] max-w-full rounded shadow-xl bg-black cursor-crosshair"></canvas>
+            <div id="cpeCanvasScrollWrap" class="flex-1 bg-slate-900/95 p-4 flex items-center justify-center overflow-auto min-h-[360px] relative">
+                <canvas id="cpeCanvas" title="Kliknutím na fotografii ji uložíte a zavřete (kolečkem myši zvětšíte)" class="max-h-[65vh] max-w-full rounded shadow-xl bg-black cursor-pointer transition-transform duration-100"></canvas>
             </div>
-            <div class="bg-slate-50 px-4 py-3 border-t border-slate-300 flex justify-end items-center gap-2">
-                <button type="button" onclick="closeCustomerPhotoEditor()" class="bg-slate-200 hover:bg-slate-300 text-slate-800 px-4 py-2 rounded-lg font-bold text-xs">Zrušit</button>
-                <button type="button" onclick="cpeSave()" class="bg-[#1B5E8B] hover:bg-[#0F3D5E] text-white px-5 py-2 rounded-lg font-extrabold text-xs shadow flex items-center gap-1">
-                    <span class="material-icons text-sm">check</span> Uložit
-                </button>
+            <div class="bg-slate-50 px-4 py-2.5 border-t border-slate-300 flex flex-wrap justify-between items-center gap-2">
+                <span class="text-[11px] font-bold text-slate-600 flex items-center gap-1">
+                    <span class="material-icons text-sm text-sky-700">touch_app</span>
+                    Kolečkem myši nebo tlačítky +/- fotku zvětšíte • Kliknutím přímo na fotku ji uložíte a zavřete
+                </span>
+                <div class="flex items-center gap-2">
+                    <button type="button" onclick="closeCustomerPhotoEditor()" class="bg-slate-200 hover:bg-slate-300 text-slate-800 px-4 py-2 rounded-lg font-bold text-xs">Zrušit</button>
+                    <button type="button" onclick="cpeSave()" class="bg-[#1B5E8B] hover:bg-[#0F3D5E] text-white px-5 py-2 rounded-lg font-extrabold text-xs shadow flex items-center gap-1">
+                        <span class="material-icons text-sm">check</span> Uložit
+                    </button>
+                </div>
             </div>
         </div>
     </div>
@@ -3436,7 +3451,7 @@ try {
 
     <script>
     (function() {
-        const CURRENT_SW_VERSION = 490;
+        const CURRENT_SW_VERSION = 491;
         const CURRENT_SW_VERSION_NAME = CURRENT_SW_VERSION;
         const CURRENT_SW_RELEASE_DATE = "30.11.2026";
         const CURRENT_SW_RELEASE_DATE_SPACED = "30. 11. 2026";
@@ -15710,9 +15725,25 @@ ${itemsXml}
         let activeWebInventoryId = null;
         let activeWebInventoryDate = '22. 10.';
         let activeWebInventoryAuthor = 'Správce depa';
+        let activeWebInventoryDepo = 'Depo 1';
+        let activeWebInventoryLokalita = 'Pod Žofinkou';
         let activeWebInventoryItems = [];
         let isAnalyzingWebInventory = false;
         let webInventoryProgressText = '';
+
+        function getDefaultLokalitaForDepo(depoVal) {
+            return depoVal === 'Depo 2' ? 'Depo 2' : 'Pod Žofinkou';
+        }
+
+        window.onWebInventoryDepoChange = (newDepo) => {
+            const prevDefault = getDefaultLokalitaForDepo(activeWebInventoryDepo);
+            activeWebInventoryDepo = newDepo === 'Depo 2' ? 'Depo 2' : 'Depo 1';
+            const lokEl = document.getElementById('invLokalitaInput');
+            if (!activeWebInventoryLokalita || activeWebInventoryLokalita === prevDefault || activeWebInventoryLokalita === 'Depo 1' || activeWebInventoryLokalita === 'Depo 2') {
+                activeWebInventoryLokalita = getDefaultLokalitaForDepo(activeWebInventoryDepo);
+                if (lokEl) lokEl.value = activeWebInventoryLokalita;
+            }
+        };
 
         window.updateInventuraBadge = () => {
             const el = document.getElementById('badge-inventura');
@@ -15724,6 +15755,7 @@ ${itemsXml}
 
         function parseWebInventorySession(record) {
             const fallbackDate = record?.dateText || new Date(record?.timestamp || Date.now()).toLocaleDateString('cs-CZ');
+            const fallbackDepo = record?.depo === 'Depo 2' ? 'Depo 2' : 'Depo 1';
             const normalizeItemsList = (arr) => (Array.isArray(arr) ? arr : []).map((it, idx) => ({
                 ...it,
                 designation: window.normalizeContainerDesignationJs
@@ -15735,11 +15767,20 @@ ${itemsXml}
                 try {
                     const parsed = JSON.parse(raw);
                     if (Array.isArray(parsed)) {
-                        return { dateText: fallbackDate, summaryNote: record?.summaryNote || '', items: normalizeItemsList(parsed) };
+                        return {
+                            dateText: fallbackDate,
+                            depo: fallbackDepo,
+                            lokalita: record?.lokalita || getDefaultLokalitaForDepo(fallbackDepo),
+                            summaryNote: record?.summaryNote || '',
+                            items: normalizeItemsList(parsed)
+                        };
                     }
                     if (parsed && typeof parsed === 'object') {
+                        const resolvedDepo = parsed.depo || record?.depo || fallbackDepo;
                         return {
                             dateText: parsed.dateText || fallbackDate,
+                            depo: resolvedDepo,
+                            lokalita: parsed.lokalita || record?.lokalita || getDefaultLokalitaForDepo(resolvedDepo),
                             summaryNote: parsed.summaryNote || record?.summaryNote || '',
                             items: normalizeItemsList(parsed.items)
                         };
@@ -15749,6 +15790,8 @@ ${itemsXml}
             const desList = String(record?.containerDesignations || '').split(',').map(s => s.trim()).filter(Boolean);
             return {
                 dateText: fallbackDate,
+                depo: fallbackDepo,
+                lokalita: record?.lokalita || getDefaultLokalitaForDepo(fallbackDepo),
                 summaryNote: record?.summaryNote || '',
                 items: desList.map((d, idx) => {
                     const normD = window.normalizeContainerDesignationJs
@@ -15789,6 +15832,8 @@ ${itemsXml}
             activeWebInventoryId = null;
             activeWebInventoryDate = defaultDate;
             activeWebInventoryAuthor = 'Správce depa';
+            activeWebInventoryDepo = currentDepo === 'Depo 2' ? 'Depo 2' : 'Depo 1';
+            activeWebInventoryLokalita = getDefaultLokalitaForDepo(activeWebInventoryDepo);
             activeWebInventoryItems = [];
             renderCurrentView();
         };
@@ -15800,6 +15845,8 @@ ${itemsXml}
             activeWebInventoryId = rec.id;
             activeWebInventoryDate = parsed.dateText;
             activeWebInventoryAuthor = rec.author || 'Správce depa';
+            activeWebInventoryDepo = parsed.depo || rec.depo || 'Depo 1';
+            activeWebInventoryLokalita = parsed.lokalita || rec.lokalita || getDefaultLokalitaForDepo(activeWebInventoryDepo);
             activeWebInventoryItems = parsed.items.map(it => ({ ...it }));
             renderCurrentView();
             showToast(`Načtena inventura k datu ${activeWebInventoryDate} (${activeWebInventoryItems.length} ks)`);
@@ -15815,8 +15862,12 @@ ${itemsXml}
         window.saveCurrentWebInventory = (silent = false) => {
             const dtEl = document.getElementById('invDateInput');
             const authEl = document.getElementById('invAuthorInput');
+            const depoEl = document.getElementById('invDepoSelect');
+            const lokEl = document.getElementById('invLokalitaInput');
             if (dtEl && dtEl.value.trim()) activeWebInventoryDate = dtEl.value.trim();
             if (authEl && authEl.value.trim()) activeWebInventoryAuthor = authEl.value.trim();
+            if (depoEl && depoEl.value.trim()) activeWebInventoryDepo = depoEl.value.trim();
+            if (lokEl && lokEl.value.trim()) activeWebInventoryLokalita = lokEl.value.trim();
 
             const nowStr = new Date().toLocaleDateString('cs-CZ') + ' ' + new Date().toLocaleTimeString('cs-CZ', { hour: '2-digit', minute: '2-digit' });
             if (!activeWebInventoryDate || !activeWebInventoryDate.includes(':')) {
@@ -15825,15 +15876,21 @@ ${itemsXml}
             }
 
             if (!activeWebInventoryId) activeWebInventoryId = 'inv_' + Date.now();
+            const existingInv = (allInventories || []).find(x => x.id === activeWebInventoryId);
+            const depo = activeWebInventoryDepo || (currentDepo === 'Depo 2' ? 'Depo 2' : (existingInv?.depo || 'Depo 1'));
+            const lokalita = (activeWebInventoryLokalita || '').trim() || getDefaultLokalitaForDepo(depo);
+            activeWebInventoryDepo = depo;
+            activeWebInventoryLokalita = lokalita;
+
             const designations = activeWebInventoryItems.map((it, idx) => (it.designation || '').trim() || `XXX ${String(idx + 1).padStart(2, '0')}`).join(', ');
             const summaryNote = buildWebConciseInventorySummary(activeWebInventoryDate, activeWebInventoryItems);
             const sessionDataJson = JSON.stringify({
                 dateText: activeWebInventoryDate,
+                depo,
+                lokalita,
                 summaryNote,
                 items: activeWebInventoryItems
             });
-            const existingInv = (allInventories || []).find(x => x.id === activeWebInventoryId);
-            const depo = currentDepo === 'Depo 2' ? 'Depo 2' : (existingInv?.depo || 'Depo 1');
             const status = window.formatInventuraStatusJs ? window.formatInventuraStatusJs(existingInv?.status) : (existingInv?.status || 'Nové');
             const rec = {
                 id: activeWebInventoryId,
@@ -15842,6 +15899,7 @@ ${itemsXml}
                 author: activeWebInventoryAuthor || 'Správce depa',
                 containerDesignations: designations,
                 depo,
+                lokalita,
                 status,
                 summaryNote,
                 sessionDataJson
@@ -15900,7 +15958,7 @@ ${itemsXml}
                 return;
             }
             saveCurrentWebInventory(true);
-            const depo = currentDepo === 'Depo 2' ? 'Depo 2' : 'Depo 1';
+            const depo = activeWebInventoryDepo === 'Depo 2' ? 'Depo 2' : 'Depo 1';
             const status = depo === 'Depo 2' ? 'DEPO 02' : 'DEPO 01';
             activeWebInventoryItems.forEach((it, idx) => {
                 const des = (it.designation || '').trim() || `XXX ${String(idx + 1).padStart(2, '0')}`;
@@ -15931,6 +15989,11 @@ ${itemsXml}
             const items = parsed.items || [];
             const rawDate = String(parsed.dateText || '').trim();
             const dateOnly = rawDate.includes(' ') ? rawDate.split(' ')[0] : (rawDate || new Date().toLocaleDateString('cs-CZ'));
+            const depoLabel = parsed.depo || rec.depo || activeWebInventoryDepo || 'Depo 1';
+            const lokalitaLabel = (parsed.lokalita || rec.lokalita || activeWebInventoryLokalita || getDefaultLokalitaForDepo(depoLabel)).trim();
+            const fullDepoHeader = lokalitaLabel && lokalitaLabel.toLowerCase() !== depoLabel.toLowerCase()
+                ? `${depoLabel} – ${lokalitaLabel}`
+                : depoLabel;
 
             const determineCleanType = (type, desc) => {
                 const combined = `${type || ''} ${desc || ''}`.toUpperCase();
@@ -15960,9 +16023,8 @@ ${itemsXml}
                         <td style="padding:8px 12px;font-size:13px;color:#475569;">${idx + 1}</td>
                         <td style="padding:8px 12px;font-size:13px;color:#334155;">${cleanType}</td>
                         <td style="padding:8px 12px;font-size:13px;font-weight:bold;color:#0F172A;font-family:sans-serif;">${desig}</td>
-                        <td style="padding:8px 12px;font-size:13px;color:#334155;">Kont. Ostr.</td>
                         <td style="padding:8px 12px;font-size:13px;">${statusHtml}</td>
-                        <td style="padding:8px 12px;font-size:13px;color:#334155;">${it.description || ''}</td>
+                        <td style="padding:8px 12px;font-size:13px;color:#334155;">${(it.description || '').replace(/\n/g, ' ')}</td>
                     </tr>
                 `;
             }).join('');
@@ -15970,7 +16032,7 @@ ${itemsXml}
             const win = window.open('', '_blank');
             if (!win) return;
             win.document.write(`<!DOCTYPE html><html lang="cs"><head><meta charset="utf-8">
-                <title>Inventární soupis - Kontejnery pod Žofinkou</title>
+                <title>Inventura na DEPU (${fullDepoHeader})</title>
                 <style>
                     @page { size: A4 landscape; margin: 12mm 15mm; }
                     body {
@@ -16034,23 +16096,23 @@ ${itemsXml}
                 </style>
             </head><body onload="window.print()">
                 <div class="header-banner">
-                    <h1 class="header-title">Kontejnery pod Žofinkou</h1>
-                    <div class="header-subtitle">Inventární soupis - Verze 6 (bez ISO kódu)</div>
+                    <h1 class="header-title">Inventura na DEPU (${fullDepoHeader})</h1>
+                    <div class="header-subtitle">Inventární soupis kontejnerů • Datum: ${dateOnly} • Zapsal: ${rec.author || 'Správce depa'}</div>
                 </div>
                 <table>
                     <thead>
                         <tr>
-                            <th style="width:7%;">Pořadí</th>
-                            <th style="width:10%;">Typ</th>
-                            <th style="width:24%;">Číslo kontejneru</th>
-                            <th style="width:16%;">Vlastník</th>
-                            <th style="width:14%;">Stav</th>
-                            <th style="width:29%;">Popis</th>
+                            <th style="width:8%;">Pořadí</th>
+                            <th style="width:12%;">Typ</th>
+                            <th style="width:28%;">Číslo kontejneru</th>
+                            <th style="width:16%;">Stav</th>
+                            <th style="width:36%;">Popis</th>
                         </tr>
                     </thead>
                     <tbody>${rowsHtml}</tbody>
                 </table>
                 <div class="footer-block">
+                    <div>Depo (Lokalita): ${fullDepoHeader}</div>
                     <div>Datum kontroly: ${dateOnly}</div>
                     <div>Podpis kontrola: ____________________</div>
                 </div>
@@ -16063,8 +16125,12 @@ ${itemsXml}
             if (!files.length) return;
             const dtEl = document.getElementById('invDateInput');
             const authEl = document.getElementById('invAuthorInput');
+            const depoEl = document.getElementById('invDepoSelect');
+            const lokEl = document.getElementById('invLokalitaInput');
             if (dtEl && dtEl.value.trim()) activeWebInventoryDate = dtEl.value.trim();
             if (authEl && authEl.value.trim()) activeWebInventoryAuthor = authEl.value.trim();
+            if (depoEl && depoEl.value.trim()) activeWebInventoryDepo = depoEl.value.trim();
+            if (lokEl && lokEl.value.trim()) activeWebInventoryLokalita = lokEl.value.trim();
 
             isAnalyzingWebInventory = true;
             const startIdx = activeWebInventoryItems.length;
@@ -16161,6 +16227,12 @@ ${itemsXml}
 
         function renderInventuraAgendaView(grid, list, head, body, bar, q, isGrid) {
             updateInventuraBadge();
+            if (!activeWebInventoryId && currentDepo && (currentDepo === 'Depo 1' || currentDepo === 'Depo 2')) {
+                if (activeWebInventoryDepo !== currentDepo && (!activeWebInventoryItems || activeWebInventoryItems.length === 0)) {
+                    activeWebInventoryDepo = currentDepo;
+                    activeWebInventoryLokalita = getDefaultLokalitaForDepo(currentDepo);
+                }
+            }
             const delSet = getDel('inventories');
             const depoMatchedInvs = (allInventories || []).filter(inv => {
                 if (!inv || delSet.has(inv.id)) return false;
@@ -16186,7 +16258,7 @@ ${itemsXml}
                             <div class="flex items-center gap-2.5">
                                 <span class="bg-teal-700 text-white p-2 rounded-lg material-icons">fact_check</span>
                                 <h2 class="text-base font-black text-slate-900 uppercase">
-                                    Inventura kontejnerů ${activeWebInventoryDate}
+                                    Inventura kontejnerů ${activeWebInventoryDate} • ${activeWebInventoryDepo}${activeWebInventoryLokalita ? ` (${activeWebInventoryLokalita})` : ''}
                                 </h2>
                             </div>
                             <button type="button" onclick="startNewWebInventory('${nowStr}')" class="bg-slate-800 hover:bg-slate-950 text-white px-3.5 py-2 rounded-lg text-xs font-extrabold flex items-center gap-1.5 shadow">
@@ -16195,18 +16267,28 @@ ${itemsXml}
                         </div>
 
                         <div class="grid grid-cols-1 md:grid-cols-12 gap-3 pt-3 items-end">
-                            <div class="md:col-span-4">
+                            <div class="md:col-span-3">
                                 <label class="block text-xs font-black text-slate-700 uppercase mb-1">Datum</label>
                                 <div class="flex gap-1.5">
                                     <input type="text" id="invDateInput" value="${activeWebInventoryDate.replace(/"/g, '&quot;')}" onchange="activeWebInventoryDate = this.value" placeholder="${nowStr}" class="w-full border-2 border-teal-500 rounded-lg px-3 py-2 text-sm font-black text-slate-900">
                                     <button type="button" onclick="setWebInventoryDateQuick('${nowStr}')" class="bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 px-2.5 py-1 rounded-lg text-xs font-bold whitespace-nowrap">Teď</button>
                                 </div>
                             </div>
-                            <div class="md:col-span-3">
+                            <div class="md:col-span-2">
                                 <label class="block text-xs font-black text-slate-700 uppercase mb-1">Zapsal</label>
                                 <input type="text" id="invAuthorInput" value="${activeWebInventoryAuthor.replace(/"/g, '&quot;')}" onchange="activeWebInventoryAuthor = this.value" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm font-bold text-slate-900">
                             </div>
-                            <div class="md:col-span-5 flex flex-wrap gap-2">
+                            <div class="md:col-span-3">
+                                <label class="block text-xs font-black text-slate-700 uppercase mb-1">DEPO : Lokalita</label>
+                                <div class="flex gap-1.5">
+                                    <select id="invDepoSelect" onchange="onWebInventoryDepoChange(this.value)" class="border-2 border-teal-600 rounded-lg px-2.5 py-2 text-sm font-black text-slate-900 bg-teal-50">
+                                        <option value="Depo 1" ${activeWebInventoryDepo !== 'Depo 2' ? 'selected' : ''}>Depo 1</option>
+                                        <option value="Depo 2" ${activeWebInventoryDepo === 'Depo 2' ? 'selected' : ''}>Depo 2</option>
+                                    </select>
+                                    <input type="text" id="invLokalitaInput" value="${(activeWebInventoryLokalita || '').replace(/"/g, '&quot;')}" onchange="activeWebInventoryLokalita = this.value" placeholder="Lokalita (např. Pod Žofinkou)" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm font-bold text-slate-900">
+                                </div>
+                            </div>
+                            <div class="md:col-span-4 flex flex-wrap gap-2">
                                 <input type="file" id="invBatchPhotosInput" accept="image/*" multiple class="hidden" onchange="handleInventuraBatchPhotos(this)">
                                 <button type="button" onclick="document.getElementById('invBatchPhotosInput').click()" class="flex-1 bg-teal-700 hover:bg-teal-800 text-white px-4 py-2.5 rounded-lg text-xs font-black flex items-center justify-center gap-2 shadow-md border-2 border-teal-400">
                                     <span class="material-icons text-base">photo_library</span> Fotografie
@@ -21881,12 +21963,51 @@ Vrať striktně JSON s klíči: 'designation', 'type', 'color', 'description', '
             showToast('Fotografie vrácena do původního stavu');
         };
 
+        let cpeZoomLevel = 1;
+
+        function updateCpeZoomAppearance() {
+            const canvas = document.getElementById('cpeCanvas');
+            const lbl = document.getElementById('cpeZoomLabelBtn');
+            if (lbl) lbl.innerText = `${Math.round(cpeZoomLevel * 100)} %`;
+            if (!canvas) return;
+            if (cpeZoomLevel === 1) {
+                canvas.style.transform = '';
+                canvas.style.transformOrigin = 'center center';
+                canvas.style.maxHeight = '65vh';
+                canvas.style.maxWidth = '100%';
+            } else {
+                canvas.style.maxHeight = 'none';
+                canvas.style.maxWidth = 'none';
+                const baseH = Math.round(window.innerHeight * 0.62);
+                const ratio = (canvas.width && canvas.height) ? (canvas.width / canvas.height) : 1.33;
+                canvas.style.height = `${Math.round(baseH * cpeZoomLevel)}px`;
+                canvas.style.width = `${Math.round(baseH * ratio * cpeZoomLevel)}px`;
+            }
+        }
+
+        window.cpeZoom = (delta) => {
+            cpeZoomLevel = Math.min(4, Math.max(0.5, Math.round((cpeZoomLevel + delta) * 100) / 100));
+            updateCpeZoomAppearance();
+        };
+
+        window.cpeZoomReset = () => {
+            cpeZoomLevel = 1;
+            const canvas = document.getElementById('cpeCanvas');
+            if (canvas) {
+                canvas.style.width = '';
+                canvas.style.height = '';
+            }
+            updateCpeZoomAppearance();
+        };
+
         function initCpeCanvasEvents() {
             const canvas = document.getElementById('cpeCanvas');
             if (!canvas || canvas._cpeInited) return;
             canvas._cpeInited = true;
 
             let currentPath = null;
+            let downClientX = 0;
+            let downClientY = 0;
             function getCanvasPos(e) {
                 const rect = canvas.getBoundingClientRect();
                 const scaleX = canvas.width / rect.width;
@@ -21900,6 +22021,10 @@ Vrať striktně JSON s klíči: 'designation', 'type', 'color', 'description', '
             }
 
             function startDraw(e) {
+                const cx = e.touches ? e.touches[0].clientX : e.clientX;
+                const cy = e.touches ? e.touches[0].clientY : e.clientY;
+                downClientX = cx;
+                downClientY = cy;
                 if (!cpePenActive) return;
                 cpeIsDrawing = true;
                 const pos = getCanvasPos(e);
@@ -21920,6 +22045,22 @@ Vrať striktně JSON s klíči: 'designation', 'type', 'color', 'description', '
                 cpeIsDrawing = false;
                 currentPath = null;
             }
+
+            // Samotným kliknutím na fotku ji ulož a zavři (pokud není aktivní režim kreslení perem)
+            canvas.addEventListener('click', (e) => {
+                if (cpePenActive) return;
+                const dist = Math.hypot((e.clientX || 0) - downClientX, (e.clientY || 0) - downClientY);
+                if (dist <= 12) {
+                    window.cpeSave();
+                }
+            });
+
+            // Zvětšení / zmenšení fotky kolečkem myši
+            canvas.addEventListener('wheel', (e) => {
+                e.preventDefault();
+                const step = e.deltaY < 0 ? 0.25 : -0.25;
+                window.cpeZoom(step);
+            }, { passive: false });
 
             canvas.addEventListener('mousedown', startDraw);
             canvas.addEventListener('mousemove', moveDraw);
@@ -21943,7 +22084,7 @@ Vrať striktně JSON s klíči: 'designation', 'type', 'color', 'description', '
                     activeWebInventoryItems[itemIdx].imageUri = compressed;
                     saveCurrentWebInventory(false);
                     renderCurrentView();
-                    showToast('Oříznutá fotografie kontejneru v inventuře byla uložena!');
+                    showToast('Fotografie kontejneru v inventuře byla uložena!');
                     return;
                 }
             }
@@ -21983,7 +22124,7 @@ Vrať striktně JSON s klíči: 'designation', 'type', 'color', 'description', '
             window.currentCustomerPhotos = [item.imageUri];
 
             const titleEl = document.getElementById('cpeModalTitle');
-            if (titleEl) titleEl.innerText = 'Oříznout';
+            if (titleEl) titleEl.innerText = `Detail a zvětšení fotografie kontejneru (${item.designation || '#' + (itemIndex + 1)})`;
 
             const modal = document.getElementById('customerPhotoEditModal');
             if (modal) modal.classList.remove('hidden');
@@ -21993,9 +22134,13 @@ Vrať striktně JSON s klíči: 'designation', 'type', 'color', 'description', '
             cpeScaleX = 1;
             cpeDrawings = [];
             cpePenActive = false;
+            window.cpeZoomReset();
 
             cpeImageObj = new Image();
-            cpeImageObj.onload = () => cpeRedraw();
+            cpeImageObj.onload = () => {
+                cpeRedraw();
+                updateCpeZoomAppearance();
+            };
             cpeImageObj.src = item.imageUri;
         };
 
@@ -24262,7 +24407,7 @@ function buildShareTextSummary(type, id) {
     </script>
 
     <!-- ============================================================================ -->
-    <!-- MOBILNÍ APLIKACE PRO iPHONE — VÝHRADNĚ PRO ŘIDIČE (SEKCE PŘEPRAVA v490)      -->
+    <!-- MOBILNÍ APLIKACE PRO iPHONE — VÝHRADNĚ PRO ŘIDIČE (SEKCE PŘEPRAVA v491)      -->
     <!-- Zkrácená verze Přepravy: ostatní agendy jsou na iPhonu kompletně skryté.     -->
     <!-- ============================================================================ -->
     <style id="iphoneAppStyles">
@@ -24548,7 +24693,7 @@ function buildShareTextSummary(type, id) {
                     <span class="material-icons text-[#38BDF8] text-xl">speed</span>
                     <div>
                         <div class="font-black text-sm leading-tight text-white">Aktualizace</div>
-                        <div id="iosModalVersionBadge" class="text-[11px] text-[#94A3B8] font-bold">Přeprava • v 490</div>
+                        <div id="iosModalVersionBadge" class="text-[11px] text-[#94A3B8] font-bold">Přeprava • v 491</div>
                     </div>
                 </div>
                 <button type="button" onclick="closeIphoneInstallModal()" class="px-3 py-1.5 rounded-lg bg-[#334155] hover:bg-[#475569] text-white text-xs font-extrabold transition" title="Zavřít">
@@ -24590,7 +24735,7 @@ function buildShareTextSummary(type, id) {
 
                 <!-- Skrytý progress bar element pro zpětnou kompatibilitu -->
                 <div id="iosGhUpdateProgressBar" class="hidden"></div>
-                <div id="iosGhRemoteVerBadge" class="hidden">v 490</div>
+                <div id="iosGhRemoteVerBadge" class="hidden">v 491</div>
 
                 <!-- Stavový text pod tachometrem -->
                 <p id="iosGhUpdateStatusText" class="text-xs font-bold text-[#CBD5E1] min-h-[32px] flex items-center justify-center px-2">
@@ -24960,7 +25105,7 @@ function buildShareTextSummary(type, id) {
         };
 
         window.shareAndroidInstallWhatsApp = function() {
-            const ver = window.CURRENT_SW_VERSION_NAME || '490';
+            const ver = window.CURRENT_SW_VERSION_NAME || '491';
             const url = 'https://kont-premysl-sliva.github.io/Home_1/iphone/iphone.html?android=1&install=1';
             const txt = `Kontejnery Ostrava — Rychlá instalace mobilní aplikace pro Android přes prohlížeč Chrome bez APK (v ${ver}): ${url}`;
             window.open(`https://wa.me/?text=${encodeURIComponent(txt)}`, '_blank');
