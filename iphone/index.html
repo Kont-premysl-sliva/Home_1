@@ -541,7 +541,7 @@ try {
             <!-- Verze aplikace a datum -->
             <div class="inline-flex items-center gap-1.5 bg-sky-950/80 border border-sky-400/40 text-sky-200 px-3 py-1 rounded-full text-xs font-black shadow-inner mb-4">
                 <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-                <span id="loginVersionDisplay">v 495 • 30.11.2026</span>
+                <span id="loginVersionDisplay">v 496 • 30.11.2026</span>
             </div>
 
             <!-- Přepínač PC vs Řidič -->
@@ -929,7 +929,7 @@ try {
                 <span>KONTEJNERY OSTRAVA - POHODA</span>
                 <span class="hidden" id="pohodaWindowTitleAgenda"></span>
                 <button type="button" onclick="window.handleHeaderUpdateClick()" class="cursor-pointer bg-[#0A2E6E] hover:bg-blue-900 text-white text-[10px] font-extrabold px-2 py-0.5 rounded shadow-sm border border-sky-300/50 flex items-center gap-1" title="Verze aplikace • Kliknutím zkontrolujete nebo ručně potvrdíte novou aktualizaci">
-                    <span id="headerVersionBadge">v 495 • 30.11.2026</span>
+                    <span id="headerVersionBadge">v 496 • 30.11.2026</span>
                     <span id="ghUpdateBadge" class="hidden bg-[#CC0000] text-yellow-200 text-[10px] px-1.5 py-0.5 rounded font-black animate-pulse flex items-center gap-0.5"><span class="material-icons text-[11px]">system_update_alt</span><span>NOVÁ</span></span>
                 </button>
             </h1>
@@ -1875,12 +1875,18 @@ try {
                         <span class="material-icons text-sm">chat</span> WhatsApp
                     </button>
                 </div>
-                <div>
-                    <div class="flex justify-between items-center mb-1">
-                        <label class="text-xs font-bold text-gray-500">Popis</label>
-                        <button type="button" onclick="openWaPickerForTarget('kontejner')" class="text-[11px] font-extrabold text-[#15803D] hover:underline flex items-center gap-1">WhatsApp</button>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
+                    <div>
+                        <div class="flex justify-between items-center mb-1">
+                            <label class="text-xs font-bold text-gray-500">Popis kontejneru (rám, stěny, dispozice)</label>
+                            <button type="button" onclick="openWaPickerForTarget('kontejner')" class="text-[11px] font-extrabold text-[#15803D] hover:underline flex items-center gap-1">WhatsApp</button>
+                        </div>
+                        <textarea id="k_description" rows="2" style="resize:vertical; line-height:1.25rem; min-height:3.2rem;" placeholder="Obytný, Zelený rám, Bílé stěny, 2x okno" class="erp-input"></textarea>
                     </div>
-                    <textarea id="k_description" rows="2" style="resize:none; line-height:1.25rem; height:3.1rem; overflow:hidden;" placeholder="šedý&#10;obytný" class="erp-input"></textarea>
+                    <div>
+                        <label class="text-xs font-bold text-amber-800 block mb-1">Stav kontejneru (vizuální stav — 4 slova)</label>
+                        <textarea id="k_condition" rows="2" style="resize:vertical; line-height:1.25rem; min-height:3.2rem;" placeholder="Nový, čistý / Rezavý / V horním patře..." class="erp-input bg-amber-50/50 border-amber-300 font-semibold text-amber-950"></textarea>
+                    </div>
                 </div>
                 <div class="flex justify-between gap-2 pt-2 border-t">
                     <button type="button" onclick="deleteCurrentContainer()" class="bg-red-50 hover:bg-red-100 text-red-700 font-bold py-2 px-3 rounded text-xs border border-red-200 flex items-center gap-1"><span class="material-icons text-xs">delete</span> Smazat</button>
@@ -3451,7 +3457,7 @@ try {
 
     <script>
     (function() {
-        const CURRENT_SW_VERSION = 495;
+        const CURRENT_SW_VERSION = 496;
         const CURRENT_SW_VERSION_NAME = CURRENT_SW_VERSION;
         const CURRENT_SW_RELEASE_DATE = "30.11.2026";
         const CURRENT_SW_RELEASE_DATE_SPACED = "30. 11. 2026";
@@ -7892,13 +7898,25 @@ try {
                 if (!isMobileMode && isHydrated('containers')) {
                     allContainers = dedupAndClean('containers', allContainers).map((c, idx) => {
                         const parsedSys = parseInt(String(c.systemNumber ?? '').replace(/\D+/g, ''), 10);
+                        const normDesig = window.normalizeContainerDesignationJs
+                            ? window.normalizeContainerDesignationJs(String(c.designation || '').trim(), String(idx + 1).padStart(2, '0'))
+                            : String(c.designation || `XXX ${String(idx + 1).padStart(2, '0')}`).trim();
+                        const enforcedColor = window.enforceOvlContainerColorJs
+                            ? window.enforceOvlContainerColorJs(normDesig, c.color)
+                            : (c.color || '');
+                        const existingDesc = String(c.description || '').trim();
+                        const nextDesc = existingDesc
+                            ? (window.isOvlContainerDesignationJs && window.isOvlContainerDesignationJs(normDesig) && window.formatShortContainerDescJs
+                                ? window.formatShortContainerDescJs(enforcedColor, c.type, existingDesc, normDesig)
+                                : existingDesc)
+                            : (window.formatShortContainerDescJs ? window.formatShortContainerDescJs(enforcedColor, c.type, '', normDesig) : '');
                         return {
                             ...c,
                             systemNumber: (!isNaN(parsedSys) && parsedSys > 0) ? parsedSys : (idx + 1),
-                            designation: window.normalizeContainerDesignationJs
-                                ? window.normalizeContainerDesignationJs(String(c.designation || '').trim(), String(idx + 1).padStart(2, '0'))
-                                : String(c.designation || `XXX ${String(idx + 1).padStart(2, '0')}`).trim(),
-                            description: window.formatShortContainerDescJs ? window.formatShortContainerDescJs(c.color, c.type, c.description) : (c.description || ''),
+                            designation: normDesig,
+                            color: enforcedColor,
+                            description: nextDesc,
+                            condition: String(c.condition || c.stav || '').trim(),
                             depo: (c.depo === 'Depo 2') ? 'Depo 2' : 'Depo 1',
                             status: (c.status && String(c.status).trim()) ? String(c.status).trim() : 'VOLNÝ'
                         };
@@ -8059,10 +8077,19 @@ try {
                                                 nextD = cand;
                                             }
                                         }
+                                        const existingDesc = String(it?.description || '').trim();
+                                        const enforcedColor = window.enforceOvlContainerColorJs
+                                            ? window.enforceOvlContainerColorJs(nextD, it?.color)
+                                            : (it?.color || '');
+                                        const nextDesc = existingDesc
+                                            ? existingDesc
+                                            : (window.formatShortContainerDescJs ? window.formatShortContainerDescJs(enforcedColor, it?.type, '', nextD) : '');
                                         return {
                                             ...it,
                                             designation: nextD,
-                                            description: window.formatShortContainerDescJs(it.color, it.type, it.description)
+                                            color: enforcedColor,
+                                            description: nextDesc,
+                                            condition: String(it?.condition || it?.stav || '').trim()
                                         };
                                     });
                                     updatedDesignations = parsed.items.map(it => it.designation).join(', ');
@@ -15763,7 +15790,20 @@ ${itemsXml}
             el.innerText = count;
         };
 
+        const _parsedInvSessionCache = new Map();
         function parseWebInventorySession(record) {
+            const raw = String(record?.sessionDataJson || '').trim();
+            const cacheKey = record ? `${record.id || ''}|${record.timestamp || 0}|${record.dateText || ''}|${record.depo || ''}|${record.lokalita || ''}|${raw.length}|${String(record.containerDesignations || '').length}` : '';
+            if (cacheKey && _parsedInvSessionCache.has(cacheKey)) {
+                return _parsedInvSessionCache.get(cacheKey);
+            }
+            const storeAndReturn = (res) => {
+                if (cacheKey) {
+                    if (_parsedInvSessionCache.size > 120) _parsedInvSessionCache.clear();
+                    _parsedInvSessionCache.set(cacheKey, res);
+                }
+                return res;
+            };
             const fallbackDate = record?.dateText || new Date(record?.timestamp || Date.now()).toLocaleDateString('cs-CZ');
             const fallbackDepo = record?.depo === 'Depo 2' ? 'Depo 2' : 'Depo 1';
             const normalizeItemsList = (arr) => (Array.isArray(arr) ? arr : []).map((it, idx) => {
@@ -15779,36 +15819,36 @@ ${itemsXml}
                 }
                 return {
                     ...it,
-                    designation: nextD
+                    designation: nextD,
+                    condition: String(it?.condition || it?.stav || '').trim()
                 };
             });
-            const raw = String(record?.sessionDataJson || '').trim();
             if (raw) {
                 try {
                     const parsed = JSON.parse(raw);
                     if (Array.isArray(parsed)) {
-                        return {
+                        return storeAndReturn({
                             dateText: fallbackDate,
                             depo: fallbackDepo,
                             lokalita: record?.lokalita || getDefaultLokalitaForDepo(fallbackDepo),
                             summaryNote: record?.summaryNote || '',
                             items: normalizeItemsList(parsed)
-                        };
+                        });
                     }
                     if (parsed && typeof parsed === 'object') {
                         const resolvedDepo = parsed.depo || record?.depo || fallbackDepo;
-                        return {
+                        return storeAndReturn({
                             dateText: parsed.dateText || fallbackDate,
                             depo: resolvedDepo,
                             lokalita: parsed.lokalita || record?.lokalita || getDefaultLokalitaForDepo(resolvedDepo),
                             summaryNote: parsed.summaryNote || record?.summaryNote || '',
                             items: normalizeItemsList(parsed.items)
-                        };
+                        });
                     }
                 } catch (e) {}
             }
             const desList = String(record?.containerDesignations || '').split(',').map(s => s.trim()).filter(Boolean);
-            return {
+            return storeAndReturn({
                 dateText: fallbackDate,
                 depo: fallbackDepo,
                 lokalita: record?.lokalita || getDefaultLokalitaForDepo(fallbackDepo),
@@ -15823,11 +15863,12 @@ ${itemsXml}
                         type: "Lodní 20' DV",
                         color: '',
                         description: `Kontejner ${normD} evidovaný v inventuře k datu ${fallbackDate}.`,
+                        condition: '',
                         spz: '',
                         imageUri: ''
                     };
                 })
-            };
+            });
         }
 
         function buildWebConciseInventorySummary(dateText, items) {
@@ -15924,8 +15965,13 @@ ${itemsXml}
             document.querySelectorAll('[data-inv-desc-idx]').forEach((ta) => {
                 const idx = parseInt(ta.getAttribute('data-inv-desc-idx'), 10);
                 if (!isNaN(idx) && activeWebInventoryItems[idx]) {
-                    const val = String(ta.value || '').split(/\r?\n/).map(s => s.trim()).filter(Boolean).slice(0, 2).join('\n');
-                    activeWebInventoryItems[idx].description = val;
+                    activeWebInventoryItems[idx].description = String(ta.value || '').trim();
+                }
+            });
+            document.querySelectorAll('[data-inv-cond-idx]').forEach((inp) => {
+                const idx = parseInt(inp.getAttribute('data-inv-cond-idx'), 10);
+                if (!isNaN(idx) && activeWebInventoryItems[idx]) {
+                    activeWebInventoryItems[idx].condition = String(inp.value || '').trim();
                 }
             });
         };
@@ -15982,8 +16028,6 @@ ${itemsXml}
             let finalVal = String(val || '');
             if (field === 'designation') {
                 finalVal = finalVal.trim();
-            } else if (field === 'description') {
-                finalVal = finalVal.split(/\r?\n/).slice(0, 2).join('\n');
             }
             activeWebInventoryItems[idx][field] = finalVal;
         };
@@ -15993,8 +16037,6 @@ ${itemsXml}
             let finalVal = String(val || '').trim();
             if (field === 'designation' && window.formatContainerDesignationWithHyphen) {
                 finalVal = window.formatContainerDesignationWithHyphen(finalVal) || finalVal;
-            } else if (field === 'description') {
-                finalVal = finalVal.split(/\r?\n/).map(s => s.trim()).filter(Boolean).slice(0, 2).join('\n');
             }
             activeWebInventoryItems[idx][field] = finalVal;
             if (activeWebInventoryId || activeWebInventoryItems.length > 0) {
@@ -16054,11 +16096,16 @@ ${itemsXml}
                         ? window.normalizeContainerDesignationJs(rawDesig, String(seqNum).padStart(2, '0'))
                         : (rawDesig || `XXX ${String(seqNum).padStart(2, '0')}`);
                     const type = (d.type || d.containerType || "Lodní 20' DV").trim();
-                    const color = window.normalizeContainerColorWordJs ? window.normalizeContainerColorWordJs(d.color || '') : (d.color || '').trim();
+                    const color = window.enforceOvlContainerColorJs
+                        ? window.enforceOvlContainerColorJs(designation, d.color || '')
+                        : (window.normalizeContainerColorWordJs ? window.normalizeContainerColorWordJs(d.color || '') : (d.color || '').trim());
                     const spz = (d.spz || '').trim();
                     const description = window.formatShortContainerDescJs
-                        ? window.formatShortContainerDescJs(color, type, d.description)
-                        : `${(color || 'modrý').toLowerCase()}\n20 DV`;
+                        ? window.formatShortContainerDescJs(color, type, d.description, designation)
+                        : `Lodní ${(color || 'modrý').toLowerCase()} rám i stěny`;
+                    const condition = window.formatContainerConditionJs
+                        ? window.formatContainerConditionJs(d.condition || d.stav || '')
+                        : String(d.condition || d.stav || '').trim();
                     const designationBox = Array.isArray(d.designationBox) ? d.designationBox : null;
 
                     if (targetIdx !== null && activeWebInventoryItems[targetIdx]) {
@@ -16068,6 +16115,7 @@ ${itemsXml}
                             type,
                             color,
                             description,
+                            condition,
                             spz,
                             designationBox,
                             imageUri: compressed || rawUrl
@@ -16080,6 +16128,7 @@ ${itemsXml}
                             type,
                             color,
                             description,
+                            condition,
                             spz,
                             designationBox,
                             imageUri: compressed || rawUrl
@@ -16104,7 +16153,8 @@ ${itemsXml}
                 designation: '',
                 type: "Lodní 20' DV",
                 color: 'Modrý',
-                description: 'modrý\n20 DV',
+                description: 'Lodní modrý rám i stěny',
+                condition: '',
                 spz: '',
                 designationBox: null,
                 imageUri: ''
@@ -16146,14 +16196,21 @@ ${itemsXml}
                 if (Array.isArray(d.designationBox)) {
                     it.designationBox = d.designationBox;
                 }
-                if (d.color || d.type || d.containerType) {
-                    const color = window.normalizeContainerColorWordJs ? window.normalizeContainerColorWordJs(d.color || it.color || '') : (d.color || it.color || '');
+                if (d.color || d.type || d.containerType || d.description) {
+                    const color = window.enforceOvlContainerColorJs
+                        ? window.enforceOvlContainerColorJs(it.designation, d.color || it.color || '')
+                        : (window.normalizeContainerColorWordJs ? window.normalizeContainerColorWordJs(d.color || it.color || '') : (d.color || it.color || ''));
                     const type = (d.type || d.containerType || it.type || "Lodní 20' DV").trim();
                     it.color = color;
                     it.type = type;
                     if (window.formatShortContainerDescJs) {
-                        it.description = window.formatShortContainerDescJs(color, type, d.description || it.description);
+                        it.description = window.formatShortContainerDescJs(color, type, d.description || it.description, it.designation);
                     }
+                }
+                if (d.condition || d.stav) {
+                    it.condition = window.formatContainerConditionJs
+                        ? window.formatContainerConditionJs(d.condition || d.stav)
+                        : String(d.condition || d.stav).trim();
                 }
                 saveCurrentWebInventory(true);
                 showToast(`✅ Načteno označení kontejneru #${idx + 1}: ${it.designation}`);
@@ -16190,15 +16247,23 @@ ${itemsXml}
             activeWebInventoryItems.forEach((it, idx) => {
                 const des = (it.designation || '').trim() || `XXX ${String(idx + 1).padStart(2, '0')}`;
                 const cid = 'c_inv_' + Date.now() + '_' + idx;
+                const enforcedColor = window.enforceOvlContainerColorJs
+                    ? window.enforceOvlContainerColorJs(des, it.color || '')
+                    : (it.color || '');
+                const condStr = (it.condition || '').trim();
+                const noteParts = [`Inventura k datu ${activeWebInventoryDate}`];
+                if (condStr) noteParts.push(`Stav: ${condStr}`);
+                if (it.description) noteParts.push(it.description);
                 upsert('containers', allContainers, cid, {
                     id: cid,
                     timestamp: Date.now(),
                     lastModified: Date.now(),
                     designation: des,
                     type: it.type || "Lodní 20' DV",
-                    color: it.color || '',
+                    color: enforcedColor,
                     description: it.description || '',
-                    poznamka: `Inventura k datu ${activeWebInventoryDate}: ${it.description || ''}`,
+                    condition: condStr,
+                    poznamka: noteParts.join(' • '),
                     spz: it.spz || '',
                     imagePaths: it.imageUri ? [it.imageUri] : [],
                     imageUri: it.imageUri || '',
@@ -16272,14 +16337,17 @@ ${itemsXml}
                     ? window.formatContainerDesignationWithHyphen(rawItemDesig)
                     : rawItemDesig) || `XXX ${String(idx + 1).padStart(2, '0')}`;
                 const cleanType = determineCleanType(it.type, it.description, desig);
-                const statusHtml = determineStatus(it.description);
+                const rawCond = String(it?.condition || it?.stav || '').trim();
+                const statusHtml = rawCond
+                    ? `<span style="color:#92400E;font-weight:600;">${rawCond.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</span>`
+                    : determineStatus(it.description);
                 return `
                     <tr style="border-bottom:1px solid #EBEFF0;">
                         <td style="padding:8px 10px;font-size:13px;color:#475569;">${idx + 1}</td>
                         <td style="padding:8px 10px;font-size:13px;color:#334155;">${cleanType}</td>
                         <td style="padding:8px 10px;font-size:13px;font-weight:bold;color:#0F172A;font-family:sans-serif;white-space:nowrap;">${desig}</td>
                         <td style="padding:8px 10px;font-size:13px;">${statusHtml}</td>
-                        <td style="padding:8px 10px;font-size:13px;color:#334155;">${(it.description || '').replace(/\n/g, ' ')}</td>
+                        <td style="padding:8px 10px;font-size:13px;color:#334155;">${String(it.description || '').replace(/\n/g, ', ').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</td>
                     </tr>
                 `;
             }).join('');
@@ -16535,11 +16603,16 @@ ${itemsXml}
                     ? window.normalizeContainerDesignationJs(rawDesig, String(seqNum).padStart(2, '0'))
                     : (rawDesig || `XXX ${String(seqNum).padStart(2, '0')}`);
                 const type = (d.type || d.containerType || "Lodní 20' DV").trim();
-                const color = window.normalizeContainerColorWordJs ? window.normalizeContainerColorWordJs(d.color || '') : (d.color || '').trim();
+                const color = window.enforceOvlContainerColorJs
+                    ? window.enforceOvlContainerColorJs(designation, d.color || '')
+                    : (window.normalizeContainerColorWordJs ? window.normalizeContainerColorWordJs(d.color || '') : (d.color || '').trim());
                 const spz = (d.spz || '').trim();
                 const description = window.formatShortContainerDescJs
-                    ? window.formatShortContainerDescJs(color, type, d.description)
-                    : `${(color || 'modrý').toLowerCase()}\n20 DV`;
+                    ? window.formatShortContainerDescJs(color, type, d.description, designation)
+                    : `Lodní ${(color || 'modrý').toLowerCase()} rám i stěny`;
+                const condition = window.formatContainerConditionJs
+                    ? window.formatContainerConditionJs(d.condition || d.stav || '')
+                    : String(d.condition || d.stav || '').trim();
                 const designationBox = Array.isArray(d.designationBox) ? d.designationBox : null;
 
                 activeWebInventoryItems.push({
@@ -16548,6 +16621,7 @@ ${itemsXml}
                     type,
                     color,
                     description,
+                    condition,
                     spz,
                     designationBox,
                     imageUri: compressed || rawUrl
@@ -16594,14 +16668,21 @@ ${itemsXml}
                     if (Array.isArray(d.designationBox)) {
                         it.designationBox = d.designationBox;
                     }
-                    if (d.color || d.type || d.containerType) {
-                        const color = window.normalizeContainerColorWordJs ? window.normalizeContainerColorWordJs(d.color || it.color || '') : (d.color || it.color || '');
+                    if (d.color || d.type || d.containerType || d.description) {
+                        const color = window.enforceOvlContainerColorJs
+                            ? window.enforceOvlContainerColorJs(it.designation, d.color || it.color || '')
+                            : (window.normalizeContainerColorWordJs ? window.normalizeContainerColorWordJs(d.color || it.color || '') : (d.color || it.color || ''));
                         const type = (d.type || d.containerType || it.type || "Lodní 20' DV").trim();
                         it.color = color;
                         it.type = type;
                         if (window.formatShortContainerDescJs) {
-                            it.description = window.formatShortContainerDescJs(color, type, d.description || it.description);
+                            it.description = window.formatShortContainerDescJs(color, type, d.description || it.description, it.designation);
                         }
+                    }
+                    if (d.condition || d.stav) {
+                        it.condition = window.formatContainerConditionJs
+                            ? window.formatContainerConditionJs(d.condition || d.stav)
+                            : String(d.condition || d.stav).trim();
                     }
                 } catch (e) {}
                 renderCurrentView();
@@ -16748,19 +16829,22 @@ ${itemsXml}
                                                 : `<div onclick="triggerAddSingleContainerPhotoToWebInventory(${idx})" class="w-full h-full flex flex-col items-center justify-center text-xs text-slate-200 cursor-pointer hover:bg-slate-800 gap-1 p-2 text-center"><span class="material-icons text-2xl text-amber-400">add_a_photo</span><span class="font-bold">Klikněte pro nahrání a načtení fotky</span></div>`
                                             }
                                         </div>
-                                        <div class="flex-1 min-w-0 flex flex-col justify-between space-y-2.5">
+                                        <div class="flex-1 min-w-0 flex flex-col justify-between space-y-2">
                                             <div class="flex items-center gap-2">
-                                                <input type="text" data-inv-desig-idx="${idx}" value="${(it.designation || '').replace(/"/g, '&quot;')}" oninput="updateWebInventoryItemFieldLive(${idx}, 'designation', this.value)" onchange="updateWebInventoryItemField(${idx}, 'designation', this.value)" placeholder="OVLU 251501-9 / OB 1101059" class="flex-1 font-mono font-black text-base md:text-lg text-slate-900 border-2 border-slate-300 focus:border-teal-600 rounded-lg px-3 py-2 shadow-sm">
-                                                <button type="button" onclick="reanalyzeSingleWebInventoryItem(${idx})" title="Načíst / znovu vyčíst označení tohoto kontejneru z fotky" class="bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-300 px-2.5 py-2 rounded-lg text-xs font-black shadow-sm flex items-center gap-1 whitespace-nowrap">
+                                                <input type="text" data-inv-desig-idx="${idx}" value="${(it.designation || '').replace(/"/g, '&quot;')}" oninput="updateWebInventoryItemFieldLive(${idx}, 'designation', this.value)" onchange="updateWebInventoryItemField(${idx}, 'designation', this.value)" placeholder="OVLU 251501-9 / OB 1101059" class="flex-1 font-mono font-black text-base md:text-lg text-slate-900 border-2 border-slate-300 focus:border-teal-600 rounded-lg px-3 py-1.5 shadow-sm">
+                                                <button type="button" onclick="reanalyzeSingleWebInventoryItem(${idx})" title="Načíst / znovu vyčíst označení tohoto kontejneru z fotky" class="bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-300 px-2.5 py-1.5 rounded-lg text-xs font-black shadow-sm flex items-center gap-1 whitespace-nowrap">
                                                     <span class="material-icons text-sm">document_scanner</span> Načíst
                                                 </button>
-                                                <button type="button" onclick="triggerAddSingleContainerPhotoToWebInventory(${idx})" title="Nahrát novou fotku k tomuto kontejneru a načíst označení" class="bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 px-2.5 py-2 rounded-lg text-xs font-black shadow-sm flex items-center justify-center">
+                                                <button type="button" onclick="triggerAddSingleContainerPhotoToWebInventory(${idx})" title="Nahrát novou fotku k tomuto kontejneru a načíst označení" class="bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 px-2.5 py-1.5 rounded-lg text-xs font-black shadow-sm flex items-center justify-center">
                                                     <span class="material-icons text-sm">photo_camera</span>
                                                 </button>
                                             </div>
+                                            <div>
+                                                <input type="text" data-inv-cond-idx="${idx}" value="${String(it.condition || it.stav || '').replace(/"/g, '&quot;')}" oninput="updateWebInventoryItemFieldLive(${idx}, 'condition', this.value)" onchange="updateWebInventoryItemField(${idx}, 'condition', this.value)" placeholder="Stav (4 slova: rezavý, nový, v horním patře...)" class="w-full text-xs font-extrabold text-amber-950 bg-amber-50/70 border border-amber-300 focus:border-amber-500 rounded-lg px-2.5 py-1.5 shadow-sm">
+                                            </div>
                                             <div class="flex items-stretch gap-2 flex-1">
-                                                <textarea rows="2" data-inv-desc-idx="${idx}" style="resize:none; line-height:1.35rem; min-height:3.4rem; overflow:hidden;" oninput="updateWebInventoryItemFieldLive(${idx}, 'description', this.value)" onchange="updateWebInventoryItemField(${idx}, 'description', this.value)" placeholder="šedý&#10;obytný" class="flex-1 text-sm font-bold text-slate-800 bg-slate-50 border border-slate-300 rounded-lg p-2.5 shadow-sm">${it.description || ''}</textarea>
-                                                <button type="button" onclick="removeWebInventoryItem(${idx})" title="Odebrat kontejner z inventury" class="bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 px-3.5 py-2.5 rounded-lg text-sm font-black shadow-sm flex items-center justify-center">✕</button>
+                                                <textarea rows="2" data-inv-desc-idx="${idx}" style="resize:none; line-height:1.25rem; min-height:3.2rem;" oninput="updateWebInventoryItemFieldLive(${idx}, 'description', this.value)" onchange="updateWebInventoryItemField(${idx}, 'description', this.value)" placeholder="Obytný, Zelený rám, Bílé stěny, 2x okno" class="flex-1 text-xs md:text-sm font-bold text-slate-800 bg-slate-50 border border-slate-300 rounded-lg p-2 shadow-sm">${String(it.description || '').replace(/</g, '&lt;')}</textarea>
+                                                <button type="button" onclick="removeWebInventoryItem(${idx})" title="Odebrat kontejner z inventury" class="bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 px-3 py-2 rounded-lg text-sm font-black shadow-sm flex items-center justify-center">✕</button>
                                             </div>
                                         </div>
                                     </div>
@@ -19736,6 +19820,7 @@ window.renderPrepravaGoogleCalendarView = function(grid, list, bar, depoMatchedT
             const sec = Number(cfg.autoSyncSec || 0);
             if (sec >= 15) {
                 waAutoSyncTimer = setInterval(() => {
+                    if (document.hidden) return;
                     if (currentTab === 'whatsapp' || (cfg.instanceId || cfg.apiToken)) {
                         window.syncWhatsAppGroupMessages(false).catch(() => {});
                     }
@@ -21232,12 +21317,13 @@ window.renderPrepravaGoogleCalendarView = function(grid, list, bar, depoMatchedT
 
         window.normalizeContainerColorWordJs = (rawColor) => {
             const c = String(rawColor || '').toLowerCase();
+            if (c.includes('antracit') || c.includes('anthracit')) return 'Antracit';
+            if (c.includes('zelen') || c.includes('green')) return 'Zelený';
             if (c.includes('modr') || c.includes('blue')) return 'Modrý';
             if (c.includes('bíl') || c.includes('bil') || c.includes('white')) return 'Bílý';
-            if (c.includes('zelen') || c.includes('green')) return 'Zelený';
             if (c.includes('červen') || c.includes('cerven') || c.includes('red')) return 'Červený';
             if (c.includes('vínov') || c.includes('vinov')) return 'Vínový';
-            if (c.includes('šed') || c.includes('sed') || c.includes('antracit') || c.includes('gray')) return 'Šedý';
+            if (c.includes('šed') || c.includes('sed') || c.includes('gray') || c.includes('grey')) return 'Šedý';
             if (c.includes('čern') || c.includes('cern') || c.includes('black')) return 'Černý';
             if (c.includes('žlut') || c.includes('zlut') || c.includes('yellow')) return 'Žlutý';
             if (c.includes('oranž') || c.includes('oranz') || c.includes('orange')) return 'Oranžový';
@@ -21246,17 +21332,61 @@ window.renderPrepravaGoogleCalendarView = function(grid, list, bar, depoMatchedT
             return 'Modrý';
         };
 
-        window.formatShortContainerDescJs = (color, type, rawDescription) => {
-            const colorWord = window.normalizeContainerColorWordJs(color || rawDescription).toLowerCase();
-            const combined = `${type || ''} ${rawDescription || ''}`.toUpperCase();
-            let typePart = '20 DV';
-            if (combined.includes('OB') || combined.includes('OBYT')) typePart = 'obytný';
-            else if (combined.includes('SK') || combined.includes('SKLAD')) typePart = 'skladový';
-            else if (combined.includes('40') && combined.includes('HC')) typePart = '40 HC';
-            else if (combined.includes('40')) typePart = '40 DV';
-            else if (combined.includes('TV')) typePart = '20 TV';
-            else if (combined.includes('20') && combined.includes('HC')) typePart = '20 HC';
-            return `${colorWord}\n${typePart}`;
+        window.isOvlContainerDesignationJs = (designation) => {
+            return String(designation || '').trim().toUpperCase().replace(/\s+/g, '').startsWith('OVL');
+        };
+
+        window.enforceOvlContainerColorJs = (designation, rawColor) => {
+            if (window.isOvlContainerDesignationJs(designation)) {
+                const c = String(rawColor || '').toLowerCase();
+                return (c.includes('zelen') || c.includes('green') || c.includes('oliv')) ? 'Zelený' : 'Antracit';
+            }
+            return window.normalizeContainerColorWordJs(rawColor);
+        };
+
+        window.formatContainerConditionJs = (rawCondition) => {
+            const cleaned = String(rawCondition || '')
+                .replace(/[\r\n]+/g, ', ')
+                .replace(/\s+/g, ' ')
+                .replace(/^["',.\s]+|["',.\s]+$/g, '');
+            if (!cleaned) return '';
+            const words = cleaned.split(' ').filter(Boolean);
+            const limited = words.length > 6 ? words.slice(0, 6).join(' ') : cleaned;
+            return limited.charAt(0).toUpperCase() + limited.slice(1);
+        };
+
+        window.formatShortContainerDescJs = (color, type, rawDescription, designation = '') => {
+            const enforcedColor = window.enforceOvlContainerColorJs(designation, color || rawDescription);
+            const cleanedRaw = String(rawDescription || '')
+                .replace(/[\r\n]+/g, ', ')
+                .replace(/\s*,\s*/g, ', ')
+                .replace(/\s+/g, ' ')
+                .replace(/^["',\s]+|["',\s]+$/g, '');
+
+            const words = cleanedRaw.split(/[\s,]+/).filter(Boolean);
+            if (words.length >= 3 && !/evidovaný v inventuře/i.test(cleanedRaw)) {
+                let adjusted = cleanedRaw;
+                if (window.isOvlContainerDesignationJs(designation)) {
+                    const ovlWord = enforcedColor.toLowerCase() === 'zelený' ? 'zelený' : 'antracit';
+                    adjusted = adjusted.replace(/\b(modr[ýáé]|šed[ýáé]|sed[ýáé]|čern[ýáé]|cern[ýáé]|červen[ýáé]|cerven[ýáé]|bíl[ýáé]|bil[ýáé]|žlut[ýáé]|zlut[ýáé]|hněd[ýáé]|hned[ýáé])\b/gi, ovlWord);
+                    if (!/zelen|antracit/i.test(adjusted)) {
+                        adjusted = `${adjusted}, ${ovlWord}`;
+                    }
+                }
+                const capped = adjusted.split(' ').filter(Boolean);
+                const finalStr = capped.length > 8 ? capped.slice(0, 8).join(' ') : adjusted;
+                return finalStr.charAt(0).toUpperCase() + finalStr.slice(1);
+            }
+
+            const combined = `${type || ''} ${cleanedRaw} ${designation || ''}`.toUpperCase();
+            const cLow = enforcedColor.toLowerCase();
+            if (combined.includes('OB ') || combined.startsWith('OB') || combined.includes('OBYT')) return `Obytný, ${cLow} rám i stěny`;
+            if (combined.includes('SK ') || combined.startsWith('SK') || combined.includes('SKLAD')) return `Skladový, ${cLow} rám i stěny`;
+            if (combined.includes('40') && combined.includes('HC')) return `Lodní 40 HC, ${cLow} rám i stěny`;
+            if (combined.includes('40')) return `Lodní 40 DV, ${cLow} rám i stěny`;
+            if (combined.includes('TV')) return `Lodní 20 TV, ${cLow} rám i stěny`;
+            if (combined.includes('20') && combined.includes('HC')) return `Lodní 20 HC, ${cLow} rám i stěny`;
+            return `Lodní ${cLow} rám i stěny`;
         };
 
         window.formatContainerDesignationWithHyphen = (raw) => {
@@ -21442,11 +21572,11 @@ window.renderPrepravaGoogleCalendarView = function(grid, list, bar, depoMatchedT
                     if (total < 16) return;
                     const hist = new Int32Array(256);
                     for (let i = 0; i < data.length; i += 4) {
-                        const lum = Math.min(255, Math.max(0, (data[i] * 77 + data[i + 1] * 150 + data[i + 2] * 29) >> 8));
-                        hist[lum]++;
+                        const lum = (data[i] * 77 + data[i + 1] * 150 + data[i + 2] * 29) >> 8;
+                        hist[lum < 0 ? 0 : (lum > 255 ? 255 : lum)]++;
                     }
-                    const lowTarget = Math.floor(total * 0.02);
-                    const highTarget = Math.floor(total * 0.98);
+                    const lowTarget = (total * 0.02) | 0;
+                    const highTarget = (total * 0.98) | 0;
                     let acc = 0, minLum = 0, maxLum = 255;
                     for (let v = 0; v < 256; v++) {
                         acc += hist[v];
@@ -21458,26 +21588,30 @@ window.renderPrepravaGoogleCalendarView = function(grid, list, bar, depoMatchedT
                         if (acc >= highTarget) { maxLum = v; break; }
                     }
                     const range = Math.max(20, maxLum - minLum);
-                    const stretched = new Uint8ClampedArray(data.length);
+                    // Fast 256-entry contrast stretch LUT + in-place stretch
+                    const lut = new Uint8Array(256);
+                    for (let v = 0; v < 256; v++) {
+                        const s = Math.round(((v - minLum) * 255) / range);
+                        lut[v] = s < 0 ? 0 : (s > 255 ? 255 : s);
+                    }
                     for (let i = 0; i < data.length; i += 4) {
-                        stretched[i]     = Math.min(255, Math.max(0, Math.round(((data[i]     - minLum) * 255) / range)));
-                        stretched[i + 1] = Math.min(255, Math.max(0, Math.round(((data[i + 1] - minLum) * 255) / range)));
-                        stretched[i + 2] = Math.min(255, Math.max(0, Math.round(((data[i + 2] - minLum) * 255) / range)));
-                        stretched[i + 3] = data[i + 3];
+                        data[i]     = lut[data[i]];
+                        data[i + 1] = lut[data[i + 1]];
+                        data[i + 2] = lut[data[i + 2]];
                     }
                     // 3x3 sharpening convolution kernel: [0, -1, 0; -1, 5, -1; 0, -1, 0]
-                    const out = new Uint8ClampedArray(stretched);
+                    const out = new Uint8ClampedArray(data);
                     const stride = width * 4;
                     for (let y = 1; y < height - 1; y++) {
                         const row = y * stride;
                         for (let x = 1; x < width - 1; x++) {
                             const idx = row + x * 4;
                             for (let c = 0; c < 3; c++) {
-                                const val = 5 * stretched[idx + c]
-                                    - stretched[idx - stride + c]
-                                    - stretched[idx + stride + c]
-                                    - stretched[idx - 4 + c]
-                                    - stretched[idx + 4 + c];
+                                const val = 5 * data[idx + c]
+                                    - data[idx - stride + c]
+                                    - data[idx + stride + c]
+                                    - data[idx - 4 + c]
+                                    - data[idx + 4 + c];
                                 out[idx + c] = val < 0 ? 0 : (val > 255 ? 255 : val);
                             }
                         }
@@ -21583,7 +21717,8 @@ window.renderPrepravaGoogleCalendarView = function(grid, list, bar, depoMatchedT
                 }
                 return window.normalizeContainerDesignationJs(lines.join('\n') || txt, photoHint);
             },
-            cropFirstRowDoorBandDataUrl: async (dataUrl) => {
+            prepareAllCropsFromDataUrl: async (dataUrl) => {
+                const empty = { firstRow: null, verticalCol: null, corner: null, sticker: null };
                 try {
                     const img = await new Promise((resolve, reject) => {
                         const i = new Image();
@@ -21591,107 +21726,51 @@ window.renderPrepravaGoogleCalendarView = function(grid, list, bar, depoMatchedT
                         i.onerror = reject;
                         i.src = dataUrl;
                     });
-                    if (img.width < 80 || img.height < 80) return null;
-                    const cropX = Math.floor(img.width * 0.04);
-                    const cropY = Math.floor(img.height * 0.02);
-                    const cropW = Math.max(1, Math.floor(img.width * 0.94));
-                    const cropH = Math.max(1, Math.floor(img.height * 0.44));
-                    const scale = cropW < 1600 ? Math.min(3.0, Math.max(1.5, 1600 / cropW)) : 1;
-                    const canvas = document.createElement('canvas');
-                    canvas.width = Math.round(cropW * scale);
-                    canvas.height = Math.round(cropH * scale);
-                    const ctx = canvas.getContext('2d');
-                    ctx.imageSmoothingEnabled = true;
-                    ctx.imageSmoothingQuality = 'high';
-                    ctx.drawImage(img, cropX, cropY, cropW, cropH, 0, 0, canvas.width, canvas.height);
-                    window.CONTAINER_OCR_METHODOLOGY.sharpenAndEnhanceCanvas(ctx, canvas.width, canvas.height);
-                    return canvas.toDataURL('image/jpeg', 0.93);
-                } catch (e) {
-                    return null;
-                }
-            },
-            cropVerticalRightColumnDataUrl: async (dataUrl) => {
-                try {
-                    const img = await new Promise((resolve, reject) => {
-                        const i = new Image();
-                        i.onload = () => resolve(i);
-                        i.onerror = reject;
-                        i.src = dataUrl;
-                    });
-                    if (img.width < 80 || img.height < 80) return null;
-                    const cropX = Math.floor(img.width * 0.46);
-                    const cropY = Math.floor(img.height * 0.08);
-                    const cropW = Math.max(1, Math.floor(img.width * 0.46));
-                    const cropH = Math.max(1, Math.floor(img.height * 0.74));
-                    const scale = cropH < 1500 ? Math.min(2.6, Math.max(1.3, 1500 / cropH)) : 1;
-                    const canvas = document.createElement('canvas');
-                    canvas.width = Math.round(cropW * scale);
-                    canvas.height = Math.round(cropH * scale);
-                    const ctx = canvas.getContext('2d');
-                    ctx.imageSmoothingEnabled = true;
-                    ctx.imageSmoothingQuality = 'high';
-                    ctx.drawImage(img, cropX, cropY, cropW, cropH, 0, 0, canvas.width, canvas.height);
-                    window.CONTAINER_OCR_METHODOLOGY.sharpenAndEnhanceCanvas(ctx, canvas.width, canvas.height);
-                    return canvas.toDataURL('image/jpeg', 0.93);
-                } catch (e) {
-                    return null;
-                }
-            },
-            cropTopRightCornerDataUrl: async (dataUrl) => {
-                try {
-                    const img = await new Promise((resolve, reject) => {
-                        const i = new Image();
-                        i.onload = () => resolve(i);
-                        i.onerror = reject;
-                        i.src = dataUrl;
-                    });
-                    if (img.width < 80 || img.height < 80) return null;
+                    if (img.width < 80 || img.height < 80) return empty;
+                    const yieldFrame = () => new Promise(r => setTimeout(r, 0));
+                    const makeCrop = (xFrac, yFrac, wFrac, hFrac, maxW, maxH, targetSide, useHeight = false) => {
+                        const cropX = Math.floor(img.width * xFrac);
+                        const cropY = Math.floor(img.height * yFrac);
+                        const cropW = Math.max(1, Math.min(img.width - cropX, Math.floor(img.width * wFrac)));
+                        const cropH = Math.max(1, Math.min(img.height - cropY, Math.floor(img.height * hFrac)));
+                        const basis = useHeight ? cropH : cropW;
+                        let scale = basis < targetSide ? Math.min(2.2, Math.max(1.2, targetSide / basis)) : 1;
+                        let outW = Math.round(cropW * scale);
+                        let outH = Math.round(cropH * scale);
+                        if (outW > maxW || outH > maxH) {
+                            const down = Math.min(maxW / outW, maxH / outH);
+                            outW = Math.max(1, Math.round(outW * down));
+                            outH = Math.max(1, Math.round(outH * down));
+                        }
+                        const canvas = document.createElement('canvas');
+                        canvas.width = outW;
+                        canvas.height = outH;
+                        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+                        ctx.imageSmoothingEnabled = true;
+                        ctx.imageSmoothingQuality = 'high';
+                        ctx.drawImage(img, cropX, cropY, cropW, cropH, 0, 0, outW, outH);
+                        window.CONTAINER_OCR_METHODOLOGY.sharpenAndEnhanceCanvas(ctx, outW, outH);
+                        const url = canvas.toDataURL('image/jpeg', 0.9);
+                        canvas.width = 0; canvas.height = 0;
+                        return url;
+                    };
+                    const firstRow = makeCrop(0.04, 0.02, 0.94, 0.44, 1200, 900, 1150, false);
+                    await yieldFrame();
+                    const verticalCol = makeCrop(0.46, 0.08, 0.46, 0.74, 900, 1200, 1150, true);
+                    await yieldFrame();
                     const startXFrac = (img.width <= img.height * 1.15) ? 0.04 : 0.18;
-                    const cropX = Math.floor(img.width * startXFrac);
-                    const cropY = 0;
-                    const cropW = Math.max(1, img.width - cropX);
-                    const cropH = Math.max(1, Math.floor(img.height * 0.65));
-                    const scale = cropW < 1600 ? Math.min(3.0, Math.max(1.5, 1600 / cropW)) : 1;
-                    const canvas = document.createElement('canvas');
-                    canvas.width = Math.round(cropW * scale);
-                    canvas.height = Math.round(cropH * scale);
-                    const ctx = canvas.getContext('2d');
-                    ctx.imageSmoothingEnabled = true;
-                    ctx.imageSmoothingQuality = 'high';
-                    ctx.drawImage(img, cropX, cropY, cropW, cropH, 0, 0, canvas.width, canvas.height);
-                    window.CONTAINER_OCR_METHODOLOGY.sharpenAndEnhanceCanvas(ctx, canvas.width, canvas.height);
-                    return canvas.toDataURL('image/jpeg', 0.93);
+                    const corner = makeCrop(startXFrac, 0, 1 - startXFrac, 0.65, 1150, 1100, 1100, false);
+                    await yieldFrame();
+                    const sticker = makeCrop(0.12, 0.08, 0.76, 0.65, 1050, 1050, 1000, false);
+                    return { firstRow, verticalCol, corner, sticker };
                 } catch (e) {
-                    return null;
+                    return empty;
                 }
             },
-            cropStickerRegionDataUrl: async (dataUrl) => {
-                try {
-                    const img = await new Promise((resolve, reject) => {
-                        const i = new Image();
-                        i.onload = () => resolve(i);
-                        i.onerror = reject;
-                        i.src = dataUrl;
-                    });
-                    if (img.width < 80 || img.height < 80) return null;
-                    const cropX = Math.floor(img.width * 0.12);
-                    const cropY = Math.floor(img.height * 0.08);
-                    const cropW = Math.max(1, Math.floor(img.width * 0.76));
-                    const cropH = Math.max(1, Math.floor(img.height * 0.65));
-                    const scale = cropW < 1400 ? Math.min(2.5, Math.max(1.3, 1400 / cropW)) : 1;
-                    const canvas = document.createElement('canvas');
-                    canvas.width = Math.round(cropW * scale);
-                    canvas.height = Math.round(cropH * scale);
-                    const ctx = canvas.getContext('2d');
-                    ctx.imageSmoothingEnabled = true;
-                    ctx.imageSmoothingQuality = 'high';
-                    ctx.drawImage(img, cropX, cropY, cropW, cropH, 0, 0, canvas.width, canvas.height);
-                    window.CONTAINER_OCR_METHODOLOGY.sharpenAndEnhanceCanvas(ctx, canvas.width, canvas.height);
-                    return canvas.toDataURL('image/jpeg', 0.92);
-                } catch (e) {
-                    return null;
-                }
-            }
+            cropFirstRowDoorBandDataUrl: async (dataUrl) => (await window.CONTAINER_OCR_METHODOLOGY.prepareAllCropsFromDataUrl(dataUrl)).firstRow,
+            cropVerticalRightColumnDataUrl: async (dataUrl) => (await window.CONTAINER_OCR_METHODOLOGY.prepareAllCropsFromDataUrl(dataUrl)).verticalCol,
+            cropTopRightCornerDataUrl: async (dataUrl) => (await window.CONTAINER_OCR_METHODOLOGY.prepareAllCropsFromDataUrl(dataUrl)).corner,
+            cropStickerRegionDataUrl: async (dataUrl) => (await window.CONTAINER_OCR_METHODOLOGY.prepareAllCropsFromDataUrl(dataUrl)).sticker
         };
 
         window.normalizeContainerDesignationJs = (rawDesig, photoHint = '') => {
@@ -21973,14 +22052,18 @@ window.renderPrepravaGoogleCalendarView = function(grid, list, bar, depoMatchedT
         }
 
         async function analyzePhotoDirectPcBrowserAiAndOcr(dataUrl, kind = 'container', fileHintName = '') {
-            // 1. Try connected mobile ShareServer endpoint (/api/analyze-photo) if available
+            // 1. Try connected mobile ShareServer endpoint (/api/analyze-photo) if available (with timeout so it never hangs)
             if (window.location.protocol.startsWith('http')) {
                 try {
+                    const acLocal = typeof AbortController !== 'undefined' ? new AbortController() : null;
+                    const tLocal = acLocal ? setTimeout(() => acLocal.abort(), 12000) : null;
                     const resp = await fetch('/api/analyze-photo', {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ dataUrl, kind, hint: fileHintName || '' })
+                        body: JSON.stringify({ dataUrl, kind, hint: fileHintName || '' }),
+                        signal: acLocal ? acLocal.signal : undefined
                     });
+                    if (tLocal) clearTimeout(tLocal);
                     if (resp.ok) {
                         const parsed = await resp.json();
                         if (parsed && ((parsed.designation && !String(parsed.designation).toUpperCase().startsWith('XXX')) || parsed.jmeno || parsed.firma || parsed.soldCustomerName)) {
@@ -21999,19 +22082,15 @@ window.renderPrepravaGoogleCalendarView = function(grid, list, bar, depoMatchedT
                 return null;
             }
 
-            // Prepare sharpened crops identically to mobile app (GeminiApi.kt):
-            // - firstRowDoorDataUrl: strictly only the 1st (topmost) text line on container door (excludes 22G1, 45G1, LBS, KGS)
-            // - verticalColDataUrl: right-side vertical column crop (captures full vertical single-char codes like OVLU 241816-2 with boxed check digit [2])
-            // - cornerDataUrl: wider top-right door area
-            // - stickerDataUrl: internal SK / OB sticker region
-            const [firstRowDoorDataUrl, verticalColDataUrl, cornerDataUrl, stickerDataUrl] = await Promise.all([
-                window.CONTAINER_OCR_METHODOLOGY.cropFirstRowDoorBandDataUrl(dataUrl),
-                window.CONTAINER_OCR_METHODOLOGY.cropVerticalRightColumnDataUrl(dataUrl),
-                window.CONTAINER_OCR_METHODOLOGY.cropTopRightCornerDataUrl(dataUrl),
-                window.CONTAINER_OCR_METHODOLOGY.cropStickerRegionDataUrl(dataUrl)
-            ]);
+            // Decode image ONCE and prepare sharpened crops with frame yields to prevent browser UI freezes
+            const {
+                firstRow: firstRowDoorDataUrl,
+                verticalCol: verticalColDataUrl,
+                corner: cornerDataUrl,
+                sticker: stickerDataUrl
+            } = await window.CONTAINER_OCR_METHODOLOGY.prepareAllCropsFromDataUrl(dataUrl);
 
-            // 2. Direct browser Gemini Vision API + sharpened 1st-row door band, vertical right column, top-right corner & sticker crops
+            // 2. Direct browser Gemini Vision API + sharpened crops
             const apiKey = window.__GEMINI_API_KEY__ || localStorage.getItem('ko_gemini_api_key') || 'AIzaSyBkkArHtJZbNtqejCb8BbuVt4R5Dr66GKE';
             let aiJson = null;
             if (apiKey && apiKey !== 'MY_GEMINI_API_KEY') {
@@ -22040,8 +22119,16 @@ window.renderPrepravaGoogleCalendarView = function(grid, list, bar, depoMatchedT
    - Pokud je začátek 4místného prefixu přelepený nálepkou (např. 'DONG FANG') nebo mimo záběr a viditelné je pouze koncové 'U' nebo 'LU' před 6místným číslem, zapiš POUZE viditelná písmena (např. 'LU 297591-9', 'U 272460-5', 'U 113091-6', 'U 251501-9'). Nikdy neskládej 'FANC2724605'!
 4. PRIORITA 4 (Nečitelné):
    - Vrať 'XXX 01' (nikdy 'KONT-XX' ani 'LBS ...').
+5. BARVA KONTEJNERU ('color') A PRAVIDLO OVL:
+   - Vyber barvu (Bílý, Žlutý, Modrý, Zelený, Červený, Černý, Šedý, Antracit).
+   - ZÁVAZNÉ PRAVIDLO: Kontejnery s označením začínajícím na 'OVL' (např. OVLU ...) jsou VŽDY buď 'Zelený' nebo 'Antracit'! Nikdy jiná barva!
+6. POPIS KONTEJNERU ('description' — CCA 4 SLOVA / STRUČNÁ DISPOZICE):
+   - Rozšiř popis na cca 4 slova: popiš typ, barvu rámu, barvu stěn a dispozici (okna, dveře).
+   - Příklady: 'Obytný, Zelený rám, Bílé stěny, 2x okno' nebo 'Lodní červený rám i stěny' nebo 'Lodní antracit rám i stěny'.
+7. STAV KONTEJNERU ('condition' — 4 SLOVA ZÁSADNÍCH VIZUÁLNÍCH VĚCÍ):
+   - Přibližně 4 slovy popiš zásadní vizuální stav a umístění: např. 'Rezavý, promáčklé dveře', 'Nový, čistý, v přízemí', 'V horním patře na kontejneru', 'Mírná koroze, otevřená vrata'.
 Přiložené snímky: 1) celá fotka, 2) detailně přiostřený 1. nejvyšší řádek s označením na vratech bez váhových tabulek, 3) detailně přiostřený svislý pravý prolis pro svislé značení (např. OVLU 241816-2), 4) širší detail pravého horního rohu vrat, 5) detail oblasti interního štítku SK/OB/PRONÁJEM.
-Vrať striktně JSON s klíči: 'designation', 'type', 'color', 'description', 'spz', 'rawExtractedText'.`;
+Vrať striktně JSON s klíči: 'designation', 'type', 'color', 'description', 'condition', 'spz', 'rawExtractedText'.`;
                     const parts = [
                         { text: prompt },
                         { inlineData: { mimeType: 'image/jpeg', data: base64Main } }
@@ -22061,14 +22148,18 @@ Vrať striktně JSON s klíči: 'designation', 'type', 'color', 'description', '
                     const models = ['gemini-2.5-flash', 'gemini-3.1-pro-preview', 'gemini-flash-latest'];
                     for (const model of models) {
                         try {
+                            const ac = typeof AbortController !== 'undefined' ? new AbortController() : null;
+                            const timer = ac ? setTimeout(() => ac.abort(), 28000) : null;
                             const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`, {
                                 method: 'POST',
                                 headers: { 'Content-Type': 'application/json' },
+                                signal: ac ? ac.signal : undefined,
                                 body: JSON.stringify({
                                     contents: [{ parts }],
                                     generationConfig: { temperature: 0.1, responseMimeType: 'application/json' }
                                 })
                             });
+                            if (timer) clearTimeout(timer);
                             if (r.ok) {
                                 const data = await r.json();
                                 const txt = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
@@ -22085,6 +22176,9 @@ Vrať striktně JSON s klíči: 'designation', 'type', 'color', 'description', '
                                             }
                                         }
                                         json.designation = normDes;
+                                        json.color = window.enforceOvlContainerColorJs(normDes, json.color);
+                                        json.description = window.formatShortContainerDescJs(json.color, json.type || json.containerType, json.description, normDes);
+                                        json.condition = window.formatContainerConditionJs(json.condition || json.stav || '');
                                         aiJson = json;
                                         if (normDes && !normDes.startsWith('XXX')) {
                                             return json;
@@ -22098,14 +22192,16 @@ Vrať striktně JSON s klíči: 'designation', 'type', 'color', 'description', '
                 } catch (e) {}
             }
 
-            // 3. Browser-side Local OCR fallback / verification (Tesseract.js on sharpened 1st-row door band, vertical column, sticker & corner crops)
+            // 3. Browser-side Local OCR fallback / verification (Tesseract.js on sharpened crops)
             const localOcrDes = await runBrowserLocalOcrOnContainerCrops(dataUrl, firstRowDoorDataUrl, verticalColDataUrl, cornerDataUrl, stickerDataUrl, fileHintName);
             if (localOcrDes && !localOcrDes.startsWith('XXX')) {
                 const baseInfo = aiJson || await analyzePhotoCanvasClientSide(dataUrl, fileHintName);
                 baseInfo.designation = window.normalizeContainerDesignationJs(localOcrDes, fileHintName);
                 if (baseInfo.designation.startsWith('OB')) baseInfo.type = 'Obytný';
                 else if (baseInfo.designation.startsWith('SK')) baseInfo.type = 'Skladový';
-                baseInfo.description = window.formatShortContainerDescJs(baseInfo.color || 'Modrý', baseInfo.type || "Lodní 20' DV", '');
+                baseInfo.color = window.enforceOvlContainerColorJs(baseInfo.designation, baseInfo.color || 'Modrý');
+                baseInfo.description = window.formatShortContainerDescJs(baseInfo.color, baseInfo.type || "Lodní 20' DV", baseInfo.description || '', baseInfo.designation);
+                baseInfo.condition = window.formatContainerConditionJs(baseInfo.condition || baseInfo.stav || '');
                 return baseInfo;
             }
 
@@ -22137,8 +22233,11 @@ Vrať striktně JSON s klíči: 'designation', 'type', 'color', 'description', '
                             result.extracted.designation = window.normalizeContainerDesignationJs(result.extracted.designation, fileHintName);
                         }
                         if (result.extracted.color || result.extracted.description) {
-                            result.extracted.color = window.normalizeContainerColorWordJs(result.extracted.color);
-                            result.extracted.description = window.formatShortContainerDescJs(result.extracted.color, result.extracted.type || result.extracted.containerType, result.extracted.description);
+                            result.extracted.color = window.enforceOvlContainerColorJs(result.extracted.designation, result.extracted.color);
+                            result.extracted.description = window.formatShortContainerDescJs(result.extracted.color, result.extracted.type || result.extracted.containerType, result.extracted.description, result.extracted.designation);
+                        }
+                        if (result.extracted.condition || result.extracted.stav) {
+                            result.extracted.condition = window.formatContainerConditionJs(result.extracted.condition || result.extracted.stav);
                         }
                         if (result.extracted.designation && !result.extracted.designation.startsWith('XXX')) {
                             return result;
@@ -22155,8 +22254,11 @@ Vrať striktně JSON s klíči: 'designation', 'type', 'color', 'description', '
                     result.extracted.designation = window.normalizeContainerDesignationJs(result.extracted.designation, fileHintName);
                 }
                 if (result.extracted.color || result.extracted.description) {
-                    result.extracted.color = window.normalizeContainerColorWordJs(result.extracted.color);
-                    result.extracted.description = window.formatShortContainerDescJs(result.extracted.color, result.extracted.type || result.extracted.containerType, result.extracted.description);
+                    result.extracted.color = window.enforceOvlContainerColorJs(result.extracted.designation, result.extracted.color);
+                    result.extracted.description = window.formatShortContainerDescJs(result.extracted.color, result.extracted.type || result.extracted.containerType, result.extracted.description, result.extracted.designation);
+                }
+                if (result.extracted.condition || result.extracted.stav) {
+                    result.extracted.condition = window.formatContainerConditionJs(result.extracted.condition || result.extracted.stav);
                 }
                 if (result.extracted.designation && !result.extracted.designation.startsWith('XXX')) {
                     return result;
@@ -22183,18 +22285,23 @@ Vrať striktně JSON s klíči: 'designation', 'type', 'color', 'description', '
                     filled.push(label);
                 }
             };
-            setValOverwrite('k_designation', d.designation || d.code || d.container, 'Označení');
+            const desigVal = d.designation || d.code || d.container || '';
+            setValOverwrite('k_designation', desigVal, 'Označení');
             setValOverwrite('k_type', d.type || d.containerType, 'Typ');
             setValOverwrite('k_spz', d.spz, 'SPZ');
 
             const descEl = document.getElementById('k_description');
             if (descEl && (d.description || d.color || d.poznamka)) {
-                const descText = window.formatShortContainerDescJs(d.color, d.type || d.containerType, d.description || d.poznamka);
+                const descText = window.formatShortContainerDescJs(d.color, d.type || d.containerType, d.description || d.poznamka, desigVal);
                 if (descText) {
                     descEl.value = descText;
                     window.highlightFilledInput('k_description');
-                    filled.push('Popis (max 5 slov od barvy)');
+                    filled.push('Popis kontejneru');
                 }
+            }
+            const condText = window.formatContainerConditionJs(d.condition || d.stav || '');
+            if (condText) {
+                setValOverwrite('k_condition', condText, 'Stav');
             }
             if (filled.length > 0) {
                 showToast(`✅ Z fotografie kontejneru byla načtena data: ${filled.join(', ')}`);
@@ -22948,6 +23055,7 @@ Vrať striktně JSON s klíči: 'designation', 'type', 'color', 'description', '
             document.getElementById('k_customer').value = k?.customerCompany || k?.reservedName || '';
             document.getElementById('k_imageUri').value = resolvedMain;
             document.getElementById('k_description').value = k?.description || '';
+            if (document.getElementById('k_condition')) document.getElementById('k_condition').value = k?.condition || k?.stav || '';
             window.updateContainerPhotoPreview(resolvedMain);
             renderModalExtraPhotosStrip();
             document.getElementById('kontejnerModal').classList.remove('hidden');
@@ -22989,7 +23097,8 @@ Vrať striktně JSON s klíči: 'designation', 'type', 'color', 'description', '
                 imageUri: imgUri || mergedPhotos[0] || '',
                 extraImages: mergedPhotos.join('|'),
                 images: mergedPhotos,
-                description: document.getElementById('k_description').value.trim().split(/\r?\n/).map(s => s.trim()).filter(Boolean).slice(0, 2).join('\n'),
+                description: document.getElementById('k_description').value.trim(),
+                condition: (document.getElementById('k_condition')?.value || '').trim(),
                 timestamp: now,
                 lastModified: now
             });
@@ -24922,7 +25031,7 @@ function buildShareTextSummary(type, id) {
     </script>
 
     <!-- ============================================================================ -->
-    <!-- MOBILNÍ APLIKACE PRO iPHONE — VÝHRADNĚ PRO ŘIDIČE (SEKCE PŘEPRAVA v495)      -->
+    <!-- MOBILNÍ APLIKACE PRO iPHONE — VÝHRADNĚ PRO ŘIDIČE (SEKCE PŘEPRAVA v496)      -->
     <!-- Zkrácená verze Přepravy: ostatní agendy jsou na iPhonu kompletně skryté.     -->
     <!-- ============================================================================ -->
     <style id="iphoneAppStyles">
@@ -25208,7 +25317,7 @@ function buildShareTextSummary(type, id) {
                     <span class="material-icons text-[#38BDF8] text-xl">speed</span>
                     <div>
                         <div class="font-black text-sm leading-tight text-white">Aktualizace</div>
-                        <div id="iosModalVersionBadge" class="text-[11px] text-[#94A3B8] font-bold">Přeprava • v 495</div>
+                        <div id="iosModalVersionBadge" class="text-[11px] text-[#94A3B8] font-bold">Přeprava • v 496</div>
                     </div>
                 </div>
                 <button type="button" onclick="closeIphoneInstallModal()" class="px-3 py-1.5 rounded-lg bg-[#334155] hover:bg-[#475569] text-white text-xs font-extrabold transition" title="Zavřít">
@@ -25250,7 +25359,7 @@ function buildShareTextSummary(type, id) {
 
                 <!-- Skrytý progress bar element pro zpětnou kompatibilitu -->
                 <div id="iosGhUpdateProgressBar" class="hidden"></div>
-                <div id="iosGhRemoteVerBadge" class="hidden">v 495</div>
+                <div id="iosGhRemoteVerBadge" class="hidden">v 496</div>
 
                 <!-- Stavový text pod tachometrem -->
                 <p id="iosGhUpdateStatusText" class="text-xs font-bold text-[#CBD5E1] min-h-[32px] flex items-center justify-center px-2">
@@ -25620,7 +25729,7 @@ function buildShareTextSummary(type, id) {
         };
 
         window.shareAndroidInstallWhatsApp = function() {
-            const ver = window.CURRENT_SW_VERSION_NAME || '495';
+            const ver = window.CURRENT_SW_VERSION_NAME || '496';
             const url = 'https://kont-premysl-sliva.github.io/Home_1/iphone/iphone.html?android=1&install=1';
             const txt = `Kontejnery Ostrava — Rychlá instalace mobilní aplikace pro Android přes prohlížeč Chrome bez APK (v ${ver}): ${url}`;
             window.open(`https://wa.me/?text=${encodeURIComponent(txt)}`, '_blank');
