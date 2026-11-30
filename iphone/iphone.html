@@ -541,7 +541,7 @@ try {
             <!-- Verze aplikace a datum -->
             <div class="inline-flex items-center gap-1.5 bg-sky-950/80 border border-sky-400/40 text-sky-200 px-3 py-1 rounded-full text-xs font-black shadow-inner mb-4">
                 <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-                <span id="loginVersionDisplay">v 494 • 30.11.2026</span>
+                <span id="loginVersionDisplay">v 495 • 30.11.2026</span>
             </div>
 
             <!-- Přepínač PC vs Řidič -->
@@ -929,7 +929,7 @@ try {
                 <span>KONTEJNERY OSTRAVA - POHODA</span>
                 <span class="hidden" id="pohodaWindowTitleAgenda"></span>
                 <button type="button" onclick="window.handleHeaderUpdateClick()" class="cursor-pointer bg-[#0A2E6E] hover:bg-blue-900 text-white text-[10px] font-extrabold px-2 py-0.5 rounded shadow-sm border border-sky-300/50 flex items-center gap-1" title="Verze aplikace • Kliknutím zkontrolujete nebo ručně potvrdíte novou aktualizaci">
-                    <span id="headerVersionBadge">v 494 • 30.11.2026</span>
+                    <span id="headerVersionBadge">v 495 • 30.11.2026</span>
                     <span id="ghUpdateBadge" class="hidden bg-[#CC0000] text-yellow-200 text-[10px] px-1.5 py-0.5 rounded font-black animate-pulse flex items-center gap-0.5"><span class="material-icons text-[11px]">system_update_alt</span><span>NOVÁ</span></span>
                 </button>
             </h1>
@@ -3451,7 +3451,7 @@ try {
 
     <script>
     (function() {
-        const CURRENT_SW_VERSION = 494;
+        const CURRENT_SW_VERSION = 495;
         const CURRENT_SW_VERSION_NAME = CURRENT_SW_VERSION;
         const CURRENT_SW_RELEASE_DATE = "30.11.2026";
         const CURRENT_SW_RELEASE_DATE_SPACED = "30. 11. 2026";
@@ -16209,7 +16209,13 @@ ${itemsXml}
             showToast(`📦 Zapsáno ${activeWebInventoryItems.length} kontejnerů do Seznamu kontejnerů!`);
         };
 
-        window.printWebInventoryReport = (id = null) => {
+        window.activeWebInventoryPrintOrientation = 'portrait';
+        window.toggleWebInventoryPrintOrientation = () => {
+            window.activeWebInventoryPrintOrientation = window.activeWebInventoryPrintOrientation === 'landscape' ? 'portrait' : 'landscape';
+            renderCurrentView();
+        };
+
+        window.printWebInventoryReport = (id = null, forceOrientation = null) => {
             // 1. Always flush and save all current edits (supplemented or corrected designations & descriptions) first!
             window.flushActiveWebInventoryDomEdits();
             let rec = null;
@@ -16222,6 +16228,10 @@ ${itemsXml}
                 rec = (allInventories || []).find(x => x.id === id);
             }
             if (!rec) return;
+            const initialOrientation = (forceOrientation === 'landscape' || forceOrientation === 'portrait')
+                ? forceOrientation
+                : (window.activeWebInventoryPrintOrientation || 'portrait');
+
             const parsed = parseWebInventorySession(rec);
             // If printing the active inventory, use the freshly saved activeWebInventoryItems directly so every edit is 100% reflected
             const items = (!id || id === activeWebInventoryId) && activeWebInventoryItems && activeWebInventoryItems.length > 0
@@ -16265,27 +16275,112 @@ ${itemsXml}
                 const statusHtml = determineStatus(it.description);
                 return `
                     <tr style="border-bottom:1px solid #EBEFF0;">
-                        <td style="padding:8px 12px;font-size:13px;color:#475569;">${idx + 1}</td>
-                        <td style="padding:8px 12px;font-size:13px;color:#334155;">${cleanType}</td>
-                        <td style="padding:8px 12px;font-size:13px;font-weight:bold;color:#0F172A;font-family:sans-serif;">${desig}</td>
-                        <td style="padding:8px 12px;font-size:13px;">${statusHtml}</td>
-                        <td style="padding:8px 12px;font-size:13px;color:#334155;">${(it.description || '').replace(/\n/g, ' ')}</td>
+                        <td style="padding:8px 10px;font-size:13px;color:#475569;">${idx + 1}</td>
+                        <td style="padding:8px 10px;font-size:13px;color:#334155;">${cleanType}</td>
+                        <td style="padding:8px 10px;font-size:13px;font-weight:bold;color:#0F172A;font-family:sans-serif;white-space:nowrap;">${desig}</td>
+                        <td style="padding:8px 10px;font-size:13px;">${statusHtml}</td>
+                        <td style="padding:8px 10px;font-size:13px;color:#334155;">${(it.description || '').replace(/\n/g, ' ')}</td>
                     </tr>
                 `;
             }).join('');
 
             const win = window.open('', '_blank');
             if (!win) return;
+            const isLandscapeInit = initialOrientation === 'landscape';
             win.document.write(`<!DOCTYPE html><html lang="cs"><head><meta charset="utf-8">
                 <title>Inventura na DEPU (${fullDepoHeader})</title>
+                <style id="dynamicPageRule">
+                    @page { size: A4 ${isLandscapeInit ? 'landscape' : 'portrait'}; margin: 12mm 12mm; }
+                </style>
                 <style>
-                    @page { size: A4 landscape; margin: 12mm 15mm; }
+                    * { box-sizing: border-box; }
                     body {
                         font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
                         margin: 0;
-                        padding: 20px;
+                        padding: 0;
                         color: #2C3E50;
-                        background: #fff;
+                        background: #E2E8F0;
+                    }
+                    .print-toolbar {
+                        position: sticky;
+                        top: 0;
+                        z-index: 50;
+                        background: #0F2942;
+                        color: #fff;
+                        padding: 10px 20px;
+                        display: flex;
+                        flex-wrap: wrap;
+                        align-items: center;
+                        justify-content: space-between;
+                        gap: 10px;
+                        box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+                    }
+                    .print-toolbar-group {
+                        display: flex;
+                        align-items: center;
+                        gap: 8px;
+                        flex-wrap: wrap;
+                    }
+                    .toolbar-btn {
+                        border: 1px solid rgba(255,255,255,0.25);
+                        background: rgba(255,255,255,0.1);
+                        color: #fff;
+                        padding: 7px 14px;
+                        border-radius: 8px;
+                        font-size: 13px;
+                        font-weight: 700;
+                        cursor: pointer;
+                        transition: all 0.15s;
+                    }
+                    .toolbar-btn:hover {
+                        background: rgba(255,255,255,0.22);
+                    }
+                    .toolbar-btn.active {
+                        background: #EA9B2B;
+                        border-color: #EA9B2B;
+                        color: #0F172A;
+                        font-weight: 800;
+                    }
+                    .toolbar-btn-print {
+                        background: #059669;
+                        border-color: #10B981;
+                        color: #fff;
+                        font-weight: 800;
+                    }
+                    .toolbar-btn-print:hover {
+                        background: #047857;
+                    }
+                    .print-sheet {
+                        background: #ffffff;
+                        margin: 18px auto 32px auto;
+                        padding: 16mm 14mm;
+                        box-shadow: 0 6px 24px rgba(15, 23, 42, 0.15);
+                        border-radius: 4px;
+                        transition: max-width 0.2s ease;
+                    }
+                    .print-sheet.portrait {
+                        max-width: 210mm;
+                        min-height: 297mm;
+                    }
+                    .print-sheet.landscape {
+                        max-width: 297mm;
+                        min-height: 210mm;
+                    }
+                    @media print {
+                        body {
+                            background: #fff !important;
+                        }
+                        .no-print {
+                            display: none !important;
+                        }
+                        .print-sheet {
+                            margin: 0 !important;
+                            padding: 0 !important;
+                            max-width: none !important;
+                            min-height: 0 !important;
+                            box-shadow: none !important;
+                            border-radius: 0 !important;
+                        }
                     }
                     .header-banner {
                         position: relative;
@@ -16293,7 +16388,9 @@ ${itemsXml}
                         border-radius: 6px;
                         padding: 16px 20px 16px 32px;
                         overflow: hidden;
-                        margin-bottom: 24px;
+                        margin-bottom: 20px;
+                        -webkit-print-color-adjust: exact;
+                        print-color-adjust: exact;
                     }
                     .header-banner::before {
                         content: "";
@@ -16307,7 +16404,7 @@ ${itemsXml}
                     .header-title {
                         margin: 0;
                         color: #ffffff;
-                        font-size: 24px;
+                        font-size: 22px;
                         font-weight: 800;
                         letter-spacing: -0.3px;
                     }
@@ -16325,13 +16422,15 @@ ${itemsXml}
                     th {
                         background: #2E86C1;
                         color: #ffffff;
-                        padding: 9px 12px;
+                        padding: 9px 10px;
                         font-size: 13px;
                         font-weight: bold;
                         text-align: left;
+                        -webkit-print-color-adjust: exact;
+                        print-color-adjust: exact;
                     }
                     .footer-block {
-                        margin-top: 36px;
+                        margin-top: 32px;
                         padding-top: 16px;
                         border-top: 1px solid #CBD5E1;
                         font-size: 13px;
@@ -16339,27 +16438,67 @@ ${itemsXml}
                         line-height: 1.8;
                     }
                 </style>
-            </head><body onload="window.print()">
-                <div class="header-banner">
-                    <h1 class="header-title">Inventura na DEPU (${fullDepoHeader})</h1>
-                    <div class="header-subtitle">Inventární soupis kontejnerů • Datum: ${dateOnly} • Zapsal: ${rec.author || 'Správce depa'}</div>
+                <script>
+                    var currentOrientation = '${isLandscapeInit ? 'landscape' : 'portrait'}';
+                    function setPageOrientation(mode, triggerPrintNow) {
+                        currentOrientation = mode === 'landscape' ? 'landscape' : 'portrait';
+                        var styleEl = document.getElementById('dynamicPageRule');
+                        if (styleEl) {
+                            styleEl.innerHTML = '@page { size: A4 ' + currentOrientation + '; margin: 12mm ' + (currentOrientation === 'landscape' ? '15mm' : '12mm') + '; }';
+                        }
+                        var sheet = document.getElementById('printSheetContainer');
+                        if (sheet) {
+                            sheet.className = 'print-sheet ' + currentOrientation;
+                        }
+                        var btnP = document.getElementById('btnPortrait');
+                        var btnL = document.getElementById('btnLandscape');
+                        if (btnP && btnL) {
+                            btnP.className = 'toolbar-btn' + (currentOrientation === 'portrait' ? ' active' : '');
+                            btnL.className = 'toolbar-btn' + (currentOrientation === 'landscape' ? ' active' : '');
+                        }
+                        if (triggerPrintNow) {
+                            setTimeout(function() { window.print(); }, 100);
+                        }
+                    }
+                    function rotatePageOrientation() {
+                        setPageOrientation(currentOrientation === 'portrait' ? 'landscape' : 'portrait', false);
+                    }
+                <\/script>
+            </head><body onload="setTimeout(function(){ window.print(); }, 180)">
+                <div class="print-toolbar no-print">
+                    <div class="print-toolbar-group">
+                        <span style="font-weight:800;font-size:14px;margin-right:6px;">📄 Orientace tisku A4:</span>
+                        <button type="button" id="btnPortrait" onclick="setPageOrientation('portrait', false)" class="toolbar-btn ${!isLandscapeInit ? 'active' : ''}">↕ A4 Svisle (na výšku)</button>
+                        <button type="button" id="btnLandscape" onclick="setPageOrientation('landscape', false)" class="toolbar-btn ${isLandscapeInit ? 'active' : ''}">↔ A4 Vodorovně (na šířku)</button>
+                        <button type="button" onclick="rotatePageOrientation()" class="toolbar-btn">🔄 Otočit</button>
+                    </div>
+                    <div class="print-toolbar-group">
+                        <button type="button" onclick="window.print()" class="toolbar-btn toolbar-btn-print">🖨️ Vytisknout</button>
+                        <button type="button" onclick="window.close()" class="toolbar-btn">✕ Zavřít</button>
+                    </div>
                 </div>
-                <table>
-                    <thead>
-                        <tr>
-                            <th style="width:8%;">Pořadí</th>
-                            <th style="width:12%;">Typ</th>
-                            <th style="width:28%;">Číslo kontejneru</th>
-                            <th style="width:16%;">Stav</th>
-                            <th style="width:36%;">Popis</th>
-                        </tr>
-                    </thead>
-                    <tbody>${rowsHtml}</tbody>
-                </table>
-                <div class="footer-block">
-                    <div>Depo (Lokalita): ${fullDepoHeader}</div>
-                    <div>Datum kontroly: ${dateOnly}</div>
-                    <div>Podpis kontrola: ____________________</div>
+                <div id="printSheetContainer" class="print-sheet ${isLandscapeInit ? 'landscape' : 'portrait'}">
+                    <div class="header-banner">
+                        <h1 class="header-title">Inventura na DEPU (${fullDepoHeader})</h1>
+                        <div class="header-subtitle">Inventární soupis kontejnerů • Datum: ${dateOnly} • Zapsal: ${rec.author || 'Správce depa'}</div>
+                    </div>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th style="width:9%;">Pořadí</th>
+                                <th style="width:13%;">Typ</th>
+                                <th style="width:27%;">Číslo kontejneru</th>
+                                <th style="width:16%;">Stav</th>
+                                <th style="width:35%;">Popis</th>
+                            </tr>
+                        </thead>
+                        <tbody>${rowsHtml}</tbody>
+                    </table>
+                    <div class="footer-block">
+                        <div>Depo (Lokalita): ${fullDepoHeader}</div>
+                        <div>Datum kontroly: ${dateOnly}</div>
+                        <div>Podpis kontrola: ____________________</div>
+                    </div>
                 </div>
             </body></html>`);
             win.document.close();
@@ -16589,6 +16728,9 @@ ${itemsXml}
                                     </button>
                                     <button type="button" onclick="reanalyzeWebInventoryPhotos()" class="bg-sky-700 hover:bg-sky-800 text-white px-3 py-1.5 rounded-lg text-xs font-black flex items-center gap-1 shadow">
                                         <span class="material-icons text-sm">auto_fix_high</span> Znovu vyčíst AI
+                                    </button>
+                                    <button type="button" onclick="toggleWebInventoryPrintOrientation()" class="bg-white hover:bg-slate-100 text-slate-900 border-2 border-slate-400 px-3 py-1.5 rounded-lg text-xs font-black flex items-center gap-1 shadow-sm" title="Kliknutím přepnete orientaci tisku mezi A4 svisle a A4 vodorovně">
+                                        <span class="material-icons text-sm">${window.activeWebInventoryPrintOrientation === 'landscape' ? 'crop_landscape' : 'crop_portrait'}</span> ${window.activeWebInventoryPrintOrientation === 'landscape' ? 'A4 Vodorovně' : 'A4 Svisle'}
                                     </button>
                                     <button type="button" onclick="printWebInventoryReport()" class="bg-white hover:bg-emerald-100 text-emerald-950 border-2 border-emerald-600 px-3.5 py-1.5 rounded-lg text-xs font-black flex items-center gap-1 shadow-sm">
                                         <span class="material-icons text-sm">print</span> Tisková sestava
@@ -24780,7 +24922,7 @@ function buildShareTextSummary(type, id) {
     </script>
 
     <!-- ============================================================================ -->
-    <!-- MOBILNÍ APLIKACE PRO iPHONE — VÝHRADNĚ PRO ŘIDIČE (SEKCE PŘEPRAVA v494)      -->
+    <!-- MOBILNÍ APLIKACE PRO iPHONE — VÝHRADNĚ PRO ŘIDIČE (SEKCE PŘEPRAVA v495)      -->
     <!-- Zkrácená verze Přepravy: ostatní agendy jsou na iPhonu kompletně skryté.     -->
     <!-- ============================================================================ -->
     <style id="iphoneAppStyles">
@@ -25066,7 +25208,7 @@ function buildShareTextSummary(type, id) {
                     <span class="material-icons text-[#38BDF8] text-xl">speed</span>
                     <div>
                         <div class="font-black text-sm leading-tight text-white">Aktualizace</div>
-                        <div id="iosModalVersionBadge" class="text-[11px] text-[#94A3B8] font-bold">Přeprava • v 494</div>
+                        <div id="iosModalVersionBadge" class="text-[11px] text-[#94A3B8] font-bold">Přeprava • v 495</div>
                     </div>
                 </div>
                 <button type="button" onclick="closeIphoneInstallModal()" class="px-3 py-1.5 rounded-lg bg-[#334155] hover:bg-[#475569] text-white text-xs font-extrabold transition" title="Zavřít">
@@ -25108,7 +25250,7 @@ function buildShareTextSummary(type, id) {
 
                 <!-- Skrytý progress bar element pro zpětnou kompatibilitu -->
                 <div id="iosGhUpdateProgressBar" class="hidden"></div>
-                <div id="iosGhRemoteVerBadge" class="hidden">v 494</div>
+                <div id="iosGhRemoteVerBadge" class="hidden">v 495</div>
 
                 <!-- Stavový text pod tachometrem -->
                 <p id="iosGhUpdateStatusText" class="text-xs font-bold text-[#CBD5E1] min-h-[32px] flex items-center justify-center px-2">
@@ -25478,7 +25620,7 @@ function buildShareTextSummary(type, id) {
         };
 
         window.shareAndroidInstallWhatsApp = function() {
-            const ver = window.CURRENT_SW_VERSION_NAME || '494';
+            const ver = window.CURRENT_SW_VERSION_NAME || '495';
             const url = 'https://kont-premysl-sliva.github.io/Home_1/iphone/iphone.html?android=1&install=1';
             const txt = `Kontejnery Ostrava — Rychlá instalace mobilní aplikace pro Android přes prohlížeč Chrome bez APK (v ${ver}): ${url}`;
             window.open(`https://wa.me/?text=${encodeURIComponent(txt)}`, '_blank');
