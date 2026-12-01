@@ -541,7 +541,7 @@ try {
             <!-- Verze aplikace a datum -->
             <div class="inline-flex items-center gap-1.5 bg-sky-950/80 border border-sky-400/40 text-sky-200 px-3 py-1 rounded-full text-xs font-black shadow-inner mb-4">
                 <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-                <span id="loginVersionDisplay">v 499 • 1.12.2026</span>
+                <span id="loginVersionDisplay">v 500 • 1.12.2026</span>
             </div>
 
             <!-- Přepínač PC vs Řidič -->
@@ -929,7 +929,7 @@ try {
                 <span>KONTEJNERY OSTRAVA - POHODA</span>
                 <span class="hidden" id="pohodaWindowTitleAgenda"></span>
                 <button type="button" onclick="window.handleHeaderUpdateClick()" class="cursor-pointer bg-[#0A2E6E] hover:bg-blue-900 text-white text-[10px] font-extrabold px-2 py-0.5 rounded shadow-sm border border-sky-300/50 flex items-center gap-1" title="Verze aplikace • Kliknutím zkontrolujete nebo ručně potvrdíte novou aktualizaci">
-                    <span id="headerVersionBadge">v 499 • 1.12.2026</span>
+                    <span id="headerVersionBadge">v 500 • 1.12.2026</span>
                     <span id="ghUpdateBadge" class="hidden bg-[#CC0000] text-yellow-200 text-[10px] px-1.5 py-0.5 rounded font-black animate-pulse flex items-center gap-0.5"><span class="material-icons text-[11px]">system_update_alt</span><span>NOVÁ</span></span>
                 </button>
             </h1>
@@ -3457,7 +3457,7 @@ try {
 
     <script>
     (function() {
-        const CURRENT_SW_VERSION = 499;
+        const CURRENT_SW_VERSION = 500;
         const CURRENT_SW_VERSION_NAME = CURRENT_SW_VERSION;
         const CURRENT_SW_RELEASE_DATE = "1.12.2026";
         const CURRENT_SW_RELEASE_DATE_SPACED = "1. 12. 2026";
@@ -16030,6 +16030,10 @@ ${itemsXml}
                 finalVal = finalVal.trim();
             }
             activeWebInventoryItems[idx][field] = finalVal;
+            if (field === 'condition' && finalVal.trim()) {
+                activeWebInventoryItems[idx].aiStatus = 'manual';
+                activeWebInventoryItems[idx].aiMessage = '';
+            }
         };
 
         window.updateWebInventoryItemField = (idx, field, val) => {
@@ -16039,6 +16043,10 @@ ${itemsXml}
                 finalVal = window.formatContainerDesignationWithHyphen(finalVal) || finalVal;
             }
             activeWebInventoryItems[idx][field] = finalVal;
+            if (field === 'condition' && finalVal) {
+                activeWebInventoryItems[idx].aiStatus = 'manual';
+                activeWebInventoryItems[idx].aiMessage = '';
+            }
             if (field === 'designation' && window.isOvlContainerDesignationJs && window.isOvlContainerDesignationJs(finalVal)) {
                 const it = activeWebInventoryItems[idx];
                 const ovlColor = window.enforceOvlContainerColorJs(finalVal, it.color || it.description || '');
@@ -16111,9 +16119,13 @@ ${itemsXml}
                     const description = window.formatShortContainerDescJs
                         ? window.formatShortContainerDescJs(color, type, d.description, designation)
                         : `Lodní ${(color || 'modrý').toLowerCase()} rám i stěny`;
-                    const condition = window.formatContainerConditionJs
-                        ? window.formatContainerConditionJs(d.condition || d.stav || '')
-                        : String(d.condition || d.stav || '').trim();
+                    const condition = (d.aiStatus === 'ok' || (!d.aiStatus && (d.condition || d.stav)))
+                        ? (window.formatContainerConditionJs
+                            ? window.formatContainerConditionJs(d.condition || d.stav || '')
+                            : String(d.condition || d.stav || '').trim())
+                        : '';
+                    const aiStatus = d.aiStatus || (condition ? 'ok' : 'unavailable');
+                    const aiMessage = d.aiMessage || (aiStatus !== 'ok' ? 'AI není připojena — stav doplňte ručně' : '');
                     const designationBox = Array.isArray(d.designationBox) ? d.designationBox : null;
 
                     if (targetIdx !== null && activeWebInventoryItems[targetIdx]) {
@@ -16124,11 +16136,17 @@ ${itemsXml}
                             color,
                             description,
                             condition,
+                            aiStatus,
+                            aiMessage,
                             spz,
                             designationBox,
                             imageUri: compressed || rawUrl
                         };
-                        showToast(`✅ Kontejner #${seqNum} načten: ${designation}`);
+                        if (aiStatus !== 'ok') {
+                            showToast(`⚠️ Kontejner #${seqNum} (${designation}) — jen lokální OCR: ${aiMessage}`);
+                        } else {
+                            showToast(`✅ Kontejner #${seqNum} načten: ${designation}`);
+                        }
                     } else {
                         activeWebInventoryItems.push({
                             id: 'inv_item_' + Date.now() + '_single',
@@ -16137,11 +16155,17 @@ ${itemsXml}
                             color,
                             description,
                             condition,
+                            aiStatus,
+                            aiMessage,
                             spz,
                             designationBox,
                             imageUri: compressed || rawUrl
                         });
-                        showToast(`✅ Přidán a načten kontejner #${seqNum}: ${designation}`);
+                        if (aiStatus !== 'ok') {
+                            showToast(`⚠️ Přidán #${seqNum} (${designation}) — jen lokální OCR: ${aiMessage}`);
+                        } else {
+                            showToast(`✅ Přidán a načten kontejner #${seqNum}: ${designation}`);
+                        }
                     }
                     saveCurrentWebInventory(true);
                 }
@@ -16215,13 +16239,26 @@ ${itemsXml}
                         it.description = window.formatShortContainerDescJs(color, type, d.description || it.description, it.designation);
                     }
                 }
-                if (d.condition || d.stav) {
+                const aiStatus = d.aiStatus || ((d.condition || d.stav) ? 'ok' : 'unavailable');
+                const aiMessage = d.aiMessage || (aiStatus !== 'ok' ? 'AI není připojena — stav doplňte ručně' : '');
+                it.aiStatus = aiStatus;
+                it.aiMessage = aiMessage;
+                if (aiStatus === 'ok' && (d.condition || d.stav)) {
                     it.condition = window.formatContainerConditionJs
                         ? window.formatContainerConditionJs(d.condition || d.stav)
                         : String(d.condition || d.stav).trim();
+                } else if (aiStatus !== 'ok') {
+                    // Clear legacy auto-fabricated offline guesses, keep genuine user-entered condition
+                    if (/^Zachovalý,\s*čistý/i.test(String(it.condition || '').trim())) {
+                        it.condition = '';
+                    }
                 }
                 saveCurrentWebInventory(true);
-                showToast(`✅ Načteno označení kontejneru #${idx + 1}: ${it.designation}`);
+                if (aiStatus !== 'ok') {
+                    showToast(`⚠️ #${idx + 1} (${it.designation}): jen lokální OCR — ${aiMessage}`);
+                } else {
+                    showToast(`✅ Načteno označení kontejneru #${idx + 1}: ${it.designation}`);
+                }
             } catch (e) {}
             isAnalyzingWebInventory = false;
             webInventoryProgressText = '';
@@ -16618,9 +16655,13 @@ ${itemsXml}
                 const description = window.formatShortContainerDescJs
                     ? window.formatShortContainerDescJs(color, type, d.description, designation)
                     : `Lodní ${(color || 'modrý').toLowerCase()} rám i stěny`;
-                const condition = window.formatContainerConditionJs
-                    ? window.formatContainerConditionJs(d.condition || d.stav || '')
-                    : String(d.condition || d.stav || '').trim();
+                const aiStatus = d.aiStatus || ((d.condition || d.stav) ? 'ok' : 'unavailable');
+                const aiMessage = d.aiMessage || (aiStatus !== 'ok' ? 'AI není připojena — stav doplňte ručně' : '');
+                const condition = (aiStatus === 'ok' && (d.condition || d.stav))
+                    ? (window.formatContainerConditionJs
+                        ? window.formatContainerConditionJs(d.condition || d.stav || '')
+                        : String(d.condition || d.stav || '').trim())
+                    : '';
                 const designationBox = Array.isArray(d.designationBox) ? d.designationBox : null;
 
                 activeWebInventoryItems.push({
@@ -16630,6 +16671,8 @@ ${itemsXml}
                     color,
                     description,
                     condition,
+                    aiStatus,
+                    aiMessage,
                     spz,
                     designationBox,
                     imageUri: compressed || rawUrl
@@ -16642,6 +16685,10 @@ ${itemsXml}
             if (activeWebInventoryId || activeWebInventoryItems.length > 0) {
                 saveCurrentWebInventory(true);
             }
+            const offlineCount = activeWebInventoryItems.slice(startIdx).filter(x => x.aiStatus && x.aiStatus !== 'ok' && x.aiStatus !== 'manual').length;
+            if (offlineCount > 0) {
+                showToast(`⚠️ AI nebyla dostupná (${offlineCount} ks) — označení přečteno lokálním OCR, stav doplňte ručně nebo nastavte AI.`);
+            }
             renderCurrentView();
         };
 
@@ -16652,6 +16699,7 @@ ${itemsXml}
                 return;
             }
             isAnalyzingWebInventory = true;
+            let offlineCount = 0;
             for (let i = 0; i < activeWebInventoryItems.length; i++) {
                 const it = activeWebInventoryItems[i];
                 if (!it || !it.imageUri) continue;
@@ -16687,10 +16735,19 @@ ${itemsXml}
                             it.description = window.formatShortContainerDescJs(color, type, d.description || it.description, it.designation);
                         }
                     }
-                    if (d.condition || d.stav) {
+                    const aiStatus = d.aiStatus || ((d.condition || d.stav) ? 'ok' : 'unavailable');
+                    const aiMessage = d.aiMessage || (aiStatus !== 'ok' ? 'AI není připojena — stav doplňte ručně' : '');
+                    it.aiStatus = aiStatus;
+                    it.aiMessage = aiMessage;
+                    if (aiStatus === 'ok' && (d.condition || d.stav)) {
                         it.condition = window.formatContainerConditionJs
                             ? window.formatContainerConditionJs(d.condition || d.stav)
                             : String(d.condition || d.stav).trim();
+                    } else if (aiStatus !== 'ok') {
+                        offlineCount++;
+                        if (/^Zachovalý,\s*čistý/i.test(String(it.condition || '').trim())) {
+                            it.condition = '';
+                        }
                     }
                 } catch (e) {}
                 renderCurrentView();
@@ -16701,7 +16758,169 @@ ${itemsXml}
                 saveCurrentWebInventory(true);
             }
             renderCurrentView();
-            showToast(`✅ Dokončeno AI/OCR čtení (${activeWebInventoryItems.length} ks)`);
+            if (offlineCount > 0) {
+                showToast(`⚠️ Dokončeno lokální OCR (${activeWebInventoryItems.length} ks), ale AI nebyla dostupná — stav doplňte ručně nebo nastavte AI.`);
+            } else {
+                showToast(`✅ Dokončeno AI/OCR čtení (${activeWebInventoryItems.length} ks)`);
+            }
+        };
+
+        window.getPcAiConfigStatus = () => {
+            const invalidKeys = new Set(['', 'MY_GEMINI_API_KEY', 'AIzaSyBkkArHtJZbNtqejCb8BbuVt4R5Dr66GKE']);
+            let savedKey = '';
+            let bridgeUrl = '';
+            try {
+                savedKey = String(window.__GEMINI_API_KEY__ || localStorage.getItem('ko_gemini_api_key') || '').trim();
+                bridgeUrl = String(localStorage.getItem('ko_ai_bridge_url') || '').trim().replace(/\/+$/, '');
+            } catch (e) {}
+            const hasValidKey = savedKey.length >= 20 && !invalidKeys.has(savedKey);
+            const hasBridge = /^https?:\/\/[^/\s]+/i.test(bridgeUrl);
+            const isHttpServer = typeof window !== 'undefined' && window.location && window.location.protocol && window.location.protocol.startsWith('http');
+            if (hasValidKey) {
+                return { configured: true, mode: 'key', apiKey: savedKey, bridgeUrl, label: 'AI aktivní (Gemini klíč)' };
+            }
+            if (hasBridge) {
+                return { configured: true, mode: 'bridge', apiKey: '', bridgeUrl, label: 'AI aktivní (Wi-Fi mobil)' };
+            }
+            if (isHttpServer) {
+                return { configured: true, mode: 'server', apiKey: '', bridgeUrl: '', label: 'AI přes server' };
+            }
+            return { configured: false, mode: 'none', apiKey: '', bridgeUrl: '', label: 'Nastavit AI' };
+        };
+
+        window.openPcAiSettingsModal = () => {
+            const existing = document.getElementById('pcAiSettingsModalOverlay');
+            if (existing) existing.remove();
+            const st = window.getPcAiConfigStatus();
+            let curKey = '', curBridge = '';
+            try {
+                const rawK = String(localStorage.getItem('ko_gemini_api_key') || '').trim();
+                curKey = rawK === 'AIzaSyBkkArHtJZbNtqejCb8BbuVt4R5Dr66GKE' ? '' : rawK;
+                curBridge = String(localStorage.getItem('ko_ai_bridge_url') || '').trim();
+            } catch (e) {}
+            const overlay = document.createElement('div');
+            overlay.id = 'pcAiSettingsModalOverlay';
+            overlay.className = 'fixed inset-0 z-[9999] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4';
+            overlay.onclick = (ev) => { if (ev.target === overlay) overlay.remove(); };
+            overlay.innerHTML = `
+                <div class="bg-white rounded-2xl border-2 border-teal-600 shadow-2xl w-full max-w-lg overflow-hidden">
+                    <div class="bg-[#0F2942] text-white px-5 py-3.5 flex items-center justify-between">
+                        <div class="flex items-center gap-2">
+                            <span class="material-icons text-amber-400">auto_awesome</span>
+                            <h3 class="font-black text-sm uppercase tracking-wide">Nastavení AI pro místní PC HTML</h3>
+                        </div>
+                        <button type="button" onclick="document.getElementById('pcAiSettingsModalOverlay')?.remove()" class="text-slate-300 hover:text-white font-black text-lg leading-none px-1">✕</button>
+                    </div>
+                    <div class="p-5 space-y-4 text-xs text-slate-700">
+                        <div class="bg-amber-50 border border-amber-300 rounded-xl p-3 font-semibold text-amber-950 leading-relaxed">
+                            Otevíráte PC verzi jako místní HTML soubor. Pro plné AI vyčítání označení a <b>pravdivého stavu kontejneru (vady + patro)</b> zadejte níže svůj <b>Gemini API klíč</b> nebo Wi-Fi adresu mobilní aplikace. Nastavení se ukládá <b>pouze lokálně v tomto prohlížeči</b> (nikdy se neexportuje do záloh ani na GitHub).
+                        </div>
+                        <div class="space-y-1.5">
+                            <label class="block font-black text-slate-800 uppercase">1. Gemini API klíč (doporučeno pro samostatné PC)</label>
+                            <div class="flex gap-1.5">
+                                <input id="pcAiGeminiKeyInput" type="password" value="${curKey.replace(/"/g, '&quot;')}" placeholder="AIzaSy... (klíč z Google AI Studio)" class="flex-1 border-2 border-slate-300 focus:border-teal-600 rounded-lg px-3 py-2 font-mono text-xs text-slate-900">
+                                <button type="button" onclick="const el=document.getElementById('pcAiGeminiKeyInput'); if(el) el.type = el.type==='password'?'text':'password';" class="bg-slate-100 hover:bg-slate-200 border border-slate-300 rounded-lg px-2.5 font-bold text-slate-700" title="Zobrazit/skrýt klíč">👁</button>
+                            </div>
+                        </div>
+                        <div class="space-y-1.5">
+                            <label class="block font-black text-slate-800 uppercase">2. Volitelně: Wi-Fi adresa mobilní aplikace (most)</label>
+                            <input id="pcAiBridgeUrlInput" type="text" value="${curBridge.replace(/"/g, '&quot;')}" placeholder="např. http://192.168.1.50:8080" class="w-full border-2 border-slate-300 focus:border-teal-600 rounded-lg px-3 py-2 font-mono text-xs text-slate-900">
+                            <p class="text-[11px] text-slate-500">Pokud máte spuštěné Sdílení v Android aplikaci na stejné Wi-Fi, můžete použít AI přímo přes telefon.</p>
+                        </div>
+                        <div id="pcAiTestResultBox" class="hidden rounded-xl p-2.5 text-xs font-extrabold"></div>
+                        <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200">
+                            <button type="button" onclick="window.testPcAiConnection()" class="bg-sky-700 hover:bg-sky-800 text-white px-3.5 py-2 rounded-lg font-black text-xs flex items-center gap-1.5 shadow">
+                                <span class="material-icons text-sm">network_check</span> Otestovat spojení
+                            </button>
+                            <div class="flex items-center gap-2">
+                                <button type="button" onclick="document.getElementById('pcAiSettingsModalOverlay')?.remove()" class="bg-slate-100 hover:bg-slate-200 text-slate-800 px-3.5 py-2 rounded-lg font-bold text-xs">Zavřít</button>
+                                <button type="button" onclick="window.savePcAiSettings()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-lg font-black text-xs flex items-center gap-1 shadow">
+                                    <span class="material-icons text-sm">save</span> Uložit nastavení AI
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+            document.body.appendChild(overlay);
+        };
+
+        window.savePcAiSettings = () => {
+            const keyEl = document.getElementById('pcAiGeminiKeyInput');
+            const bridgeEl = document.getElementById('pcAiBridgeUrlInput');
+            const k = String(keyEl?.value || '').trim();
+            const b = String(bridgeEl?.value || '').trim().replace(/\/+$/, '');
+            try {
+                if (k) localStorage.setItem('ko_gemini_api_key', k);
+                else localStorage.removeItem('ko_gemini_api_key');
+                if (b) localStorage.setItem('ko_ai_bridge_url', b);
+                else localStorage.removeItem('ko_ai_bridge_url');
+            } catch (e) {}
+            document.getElementById('pcAiSettingsModalOverlay')?.remove();
+            renderCurrentView();
+            const st = window.getPcAiConfigStatus();
+            showToast(st.configured ? `✅ ${st.label} uloženo` : 'ℹ️ AI klíč vymazán — poběží jen lokální OCR');
+        };
+
+        window.testPcAiConnection = async () => {
+            const box = document.getElementById('pcAiTestResultBox');
+            const keyEl = document.getElementById('pcAiGeminiKeyInput');
+            const bridgeEl = document.getElementById('pcAiBridgeUrlInput');
+            const k = String(keyEl?.value || '').trim();
+            const b = String(bridgeEl?.value || '').trim().replace(/\/+$/, '');
+            if (!box) return;
+            box.className = 'rounded-xl p-2.5 text-xs font-extrabold bg-sky-50 border border-sky-300 text-sky-900';
+            box.textContent = '⏳ Testuji připojení k AI...';
+            if (!k && !b) {
+                box.className = 'rounded-xl p-2.5 text-xs font-extrabold bg-amber-50 border border-amber-300 text-amber-900';
+                box.textContent = '⚠️ Zadejte nejprve Gemini API klíč nebo Wi-Fi adresu telefonu.';
+                return;
+            }
+            if (k) {
+                try {
+                    const models = ['gemini-2.5-flash', 'gemini-2.0-flash'];
+                    let lastStatus = '';
+                    for (const m of models) {
+                        const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${encodeURIComponent(k)}`, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ contents: [{ parts: [{ text: 'Odpověz jen: OK' }] }] })
+                        });
+                        if (r.ok) {
+                            box.className = 'rounded-xl p-2.5 text-xs font-extrabold bg-emerald-50 border border-emerald-400 text-emerald-900';
+                            box.textContent = `✅ AI připojena (${m} aktivní) — nezapomeňte kliknout na Uložit nastavení AI.`;
+                            return;
+                        }
+                        lastStatus = `HTTP ${r.status}`;
+                        if (r.status === 400 || r.status === 401 || r.status === 403) break;
+                    }
+                    box.className = 'rounded-xl p-2.5 text-xs font-extrabold bg-red-50 border border-red-300 text-red-900';
+                    box.textContent = `❌ Gemini API klíč odmítnut (${lastStatus}). Zkontrolujte, zda jde o platný klíč z Google AI Studio.`;
+                    return;
+                } catch (err) {
+                    box.className = 'rounded-xl p-2.5 text-xs font-extrabold bg-red-50 border border-red-300 text-red-900';
+                    box.textContent = `❌ Chyba připojení ke Gemini API (${err?.message || 'bez internetu'}).`;
+                    return;
+                }
+            }
+            if (b) {
+                try {
+                    const r = await fetch(`${b}/api/ai-status`);
+                    if (r.ok) {
+                        const j = await r.json().catch(() => ({}));
+                        box.className = 'rounded-xl p-2.5 text-xs font-extrabold bg-emerald-50 border border-emerald-400 text-emerald-900';
+                        box.textContent = j.aiConfigured
+                            ? '✅ Telefon na Wi-Fi připojen a Gemini AI je aktivní.'
+                            : '⚠️ Telefon připojen, ale nemá nastavený Gemini klíč (poběží jen ML Kit OCR).';
+                    } else {
+                        box.className = 'rounded-xl p-2.5 text-xs font-extrabold bg-red-50 border border-red-300 text-red-900';
+                        box.textContent = `❌ Telefon odpověděl chybou HTTP ${r.status}.`;
+                    }
+                } catch (err) {
+                    box.className = 'rounded-xl p-2.5 text-xs font-extrabold bg-red-50 border border-red-300 text-red-900';
+                    box.textContent = '❌ Telefon na zadané Wi-Fi adrese neodpovídá.';
+                }
+            }
         };
 
         function renderInventuraAgendaView(grid, list, head, body, bar, q, isGrid) {
@@ -16727,6 +16946,7 @@ ${itemsXml}
             const items = activeWebInventoryItems || [];
             const allNames = items.map((it, idx) => (it.designation || '').trim() || `XXX ${String(idx + 1).padStart(2, '0')}`);
             const autoSummary = buildWebConciseInventorySummary(activeWebInventoryDate, items);
+            const aiCfg = window.getPcAiConfigStatus ? window.getPcAiConfigStatus() : { configured: false, label: 'Nastavit AI' };
 
             bar.classList.remove('hidden');
             bar.innerHTML = `
@@ -16742,6 +16962,9 @@ ${itemsXml}
                                 </h2>
                             </div>
                             <div class="flex flex-wrap items-center gap-2">
+                                <button type="button" onclick="openPcAiSettingsModal()" class="${aiCfg.configured ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border-emerald-400' : 'bg-amber-50 hover:bg-amber-100 text-amber-950 border-amber-400'} border-2 px-3 py-1.5 rounded-lg text-xs font-black flex items-center gap-1.5 shadow-sm" title="Nastavení Gemini AI pro čtení označení a pravdivého stavu kontejneru">
+                                    <span class="material-icons text-sm ${aiCfg.configured ? 'text-emerald-600' : 'text-amber-600'}">${aiCfg.configured ? 'auto_awesome' : 'warning_amber'}</span> ${aiCfg.label}
+                                </button>
                                 <button type="button" onclick="triggerAddSingleContainerPhotoToWebInventory(null)" class="bg-amber-600 hover:bg-amber-700 text-white px-3.5 py-2 rounded-lg text-xs font-extrabold flex items-center gap-1.5 shadow">
                                     <span class="material-icons text-sm">add_a_photo</span> + Přidat kontejner (foto + načtení)
                                 </button>
@@ -16828,7 +17051,11 @@ ${itemsXml}
                             </div>
 
                             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                ${items.map((it, idx) => `
+                                ${items.map((it, idx) => {
+                                    const condVal = String(it.condition || it.stav || '').trim();
+                                    const showAiWarn = !condVal && (it.aiStatus === 'unavailable' || it.aiStatus === 'error');
+                                    const warnTxt = String(it.aiMessage || 'AI není připojena — stav doplňte ručně').replace(/</g, '&lt;');
+                                    return `
                                     <div class="bg-white border-2 border-slate-300 rounded-2xl p-4 flex gap-4 items-stretch shadow-sm hover:border-teal-500 transition">
                                         <div class="relative flex-shrink-0 bg-slate-900 rounded-xl overflow-hidden border-2 border-slate-300 shadow-inner" style="width: 188px; height: 154px;">
                                             <span class="absolute top-1.5 left-1.5 z-10 bg-slate-900/80 text-white text-[11px] font-black px-2 py-0.5 rounded-md shadow">#${idx + 1}</span>
@@ -16839,7 +17066,7 @@ ${itemsXml}
                                         </div>
                                         <div class="flex-1 min-w-0 flex flex-col justify-between space-y-2">
                                             <div class="flex items-center gap-2">
-                                                <input type="text" data-inv-desig-idx="${idx}" value="${(it.designation || '').replace(/"/g, '&quot;')}" oninput="updateWebInventoryItemFieldLive(${idx}, 'designation', this.value)" onchange="updateWebInventoryItemField(${idx}, 'designation', this.value)" placeholder="OVLU 251501-9 / OB 1101059" class="flex-1 font-mono font-black text-base md:text-lg text-slate-900 border-2 border-slate-300 focus:border-teal-600 rounded-lg px-3 py-1.5 shadow-sm">
+                                                <input type="text" data-inv-desig-idx="${idx}" value="${(it.designation || '').replace(/"/g, '&quot;')}" oninput="updateWebInventoryItemFieldLive(${idx}, 'designation', this.value)" onchange="updateWebInventoryItemField(${idx}, 'designation', this.value)" placeholder="CMAU 585181-5 / OVLU 251501-9" class="flex-1 font-mono font-black text-base md:text-lg text-slate-900 border-2 border-slate-300 focus:border-teal-600 rounded-lg px-3 py-1.5 shadow-sm">
                                                 <button type="button" onclick="reanalyzeSingleWebInventoryItem(${idx})" title="Načíst / znovu vyčíst označení tohoto kontejneru z fotky" class="bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-300 px-2.5 py-1.5 rounded-lg text-xs font-black shadow-sm flex items-center gap-1 whitespace-nowrap">
                                                     <span class="material-icons text-sm">document_scanner</span> Načíst
                                                 </button>
@@ -16848,7 +17075,13 @@ ${itemsXml}
                                                 </button>
                                             </div>
                                             <div>
-                                                <input type="text" data-inv-cond-idx="${idx}" value="${String(it.condition || it.stav || '').replace(/"/g, '&quot;')}" oninput="updateWebInventoryItemFieldLive(${idx}, 'condition', this.value)" onchange="updateWebInventoryItemField(${idx}, 'condition', this.value)" placeholder="Stav (4 slova: rezavý, nový, v horním patře...)" class="w-full text-xs font-extrabold text-amber-950 bg-amber-50/70 border border-amber-300 focus:border-amber-500 rounded-lg px-2.5 py-1.5 shadow-sm">
+                                                <input type="text" data-inv-cond-idx="${idx}" value="${condVal.replace(/"/g, '&quot;')}" oninput="updateWebInventoryItemFieldLive(${idx}, 'condition', this.value)" onchange="updateWebInventoryItemField(${idx}, 'condition', this.value)" placeholder="Stav (vady a patro: např. Rezavý rám, spodní patro)" class="w-full text-xs font-extrabold text-amber-950 bg-amber-50/70 border ${showAiWarn ? 'border-amber-500 ring-1 ring-amber-300' : 'border-amber-300'} focus:border-amber-500 rounded-lg px-2.5 py-1.5 shadow-sm">
+                                                ${showAiWarn ? `
+                                                    <div class="mt-1 flex items-center justify-between gap-2 bg-amber-100/90 border border-amber-300 rounded-md px-2 py-1 text-[11px] font-bold text-amber-950">
+                                                        <span class="truncate">⚠️ ${warnTxt}</span>
+                                                        <button type="button" onclick="openPcAiSettingsModal()" class="text-teal-800 hover:underline font-black whitespace-nowrap">Nastavit AI</button>
+                                                    </div>
+                                                ` : ''}
                                             </div>
                                             <div class="flex items-stretch gap-2 flex-1">
                                                 <textarea rows="2" data-inv-desc-idx="${idx}" style="resize:none; line-height:1.25rem; min-height:3.2rem;" oninput="updateWebInventoryItemFieldLive(${idx}, 'description', this.value)" onchange="updateWebInventoryItemField(${idx}, 'description', this.value)" placeholder="Obytný, Zelený rám, Bílé stěny, 2x okno" class="flex-1 text-xs md:text-sm font-bold text-slate-800 bg-slate-50 border border-slate-300 rounded-lg p-2 shadow-sm">${String(it.description || '').replace(/</g, '&lt;')}</textarea>
@@ -16856,7 +17089,8 @@ ${itemsXml}
                                             </div>
                                         </div>
                                     </div>
-                                `).join('')}
+                                    `;
+                                }).join('')}
                             </div>
                         </div>
                     ` : ''}
@@ -21456,8 +21690,18 @@ window.renderPrepravaGoogleCalendarView = function(grid, list, bar, depoMatchedT
                 'KONT', 'KONTEJNER', 'KONTEJNERY', 'OSTR', 'OSTRAVA', 'PRON', 'PRONAJEM',
                 'DONG', 'FANG', 'FANC', 'CIMC', 'HONEYTAK',
                 'UL', 'ULICE', 'PAVL', 'PAVLOVOVA', 'ZABREH', 'WWW', 'HTTP', 'HTTPS',
-                'TEL', 'MOB', 'FAX', 'GSM', 'SRO', 'CZ', 'PSC', 'CENTR', 'GROUP', 'SECURITY', 'POINT'
+                'TEL', 'MOB', 'FAX', 'GSM', 'SRO', 'CZ', 'PSC', 'CENTR', 'GROUP', 'SECURITY', 'POINT',
+                'CGM', 'CMA', 'COR', 'TEN', 'CORTEN', 'STEEL', 'SUPER', 'HEAVY', 'SINGAMAS', 'DPH', 'BEZ'
             ],
+            hasShippingContainerIndicators: (text) => {
+                const u = String(text || '').toUpperCase();
+                return /\b(?:45G1|42G1|22G1|25G1|45R1|42R1|22R1|45P1|22U1|MAX\.?\s*GROSS|M\.?\s*G\.?\s*W\.?|TARE|PAYLOAD|CU\.?\s*CAP|CU\.?\s*FT|CUFT|COR[\-\s]?TEN|SUPER\s*HEAVY|CMA\s*CGM|MAERSK|HAPAG|SINGAMAS|TRITON|TEXTAINER|KGS|LBS)\b/.test(u)
+                    || /\b[A-Z]{3}[UJZ]\b/.test(u);
+            },
+            hasCompanyPlaqueIndicators: (text) => {
+                const u = String(text || '').toUpperCase();
+                return /\b(?:PRON[ÁA]JEM|KONTEJNERY\s*OSTRAVA|PAVLOVOVA|Z[ÁA]B[ŘR]EH|608\s*813|596\s*744|733\s*609|SKLADOV|OBYTN)\b/.test(u);
+            },
             normalizeDigits: (str) => String(str || '').replace(/[OoQD]/g, '0').replace(/[Iil|]/g, '1').replace(/[Zz]/g, '2').replace(/[Ss]/g, '5').replace(/B/g, '8'),
             normalizeLetters: (str) => String(str || '').toUpperCase().replace(/0/g, 'O').replace(/1/g, 'I').replace(/5/g, 'S').replace(/8/g, 'B').replace(/[^A-Z]/g, ''),
             isForbiddenTechnicalPrefix: (prefix) => {
@@ -21616,18 +21860,36 @@ window.renderPrepravaGoogleCalendarView = function(grid, list, bar, depoMatchedT
                     return `OVLU ${d}-${chk}`;
                 }
                 if (p.length === 4 && /[UJZ]$/.test(p) && chkNum >= 0) {
-                    if (window.CONTAINER_OCR_METHODOLOGY.computeIso6346CheckDigit(p, d) === chkNum) {
+                    const computedChk = window.CONTAINER_OCR_METHODOLOGY.computeIso6346CheckDigit(p, d);
+                    if (computedChk === chkNum) {
                         return `${p} ${d}-${chk}`;
                     }
-                    // Try single-digit OCR confusion swap in two tiers:
-                    // Tier 1: high-probability curved-loop confusions (8<->6, 8<->0, 8<->3, 6<->5, 6<->0, 9<->8)
-                    // Tier 2: lower-probability stroke confusions (1<->7, 1<->4, 2<->7, 3<->5)
-                    const digitSwapTiers = [
-                        { '8': ['6', '3', '9'], '6': ['8', '5', '9'], '5': ['6', '3'], '9': ['8', '6'], '3': ['8', '5'] },
-                        { '8': ['0'], '0': ['8', '6', '9'], '6': ['0'], '9': ['0'], '5': ['8'] },
+                    // Step 1: Tier-1 curved-loop single-digit OCR repair on the 6-digit serial (e.g. OVLU 241818 [2] -> OVLU 241816-2)
+                    const tier1 = { '8': ['6', '3', '9'], '6': ['8', '5', '9'], '5': ['6'], '9': ['8', '6'], '3': ['8'] };
+                    for (let i = 5; i >= 0; i--) {
+                        const alts = tier1[d[i]] || [];
+                        for (const alt of alts) {
+                            const candD = d.slice(0, i) + alt + d.slice(i + 1);
+                            if (window.CONTAINER_OCR_METHODOLOGY.computeIso6346CheckDigit(p, candD) === chkNum) {
+                                return `${p} ${candD}-${chk}`;
+                            }
+                        }
+                    }
+                    // Step 2: Boxed check-digit OCR repair (e.g. CMAU 585181 [5] read with box border as 5851816 -> CMAU 585181-5)
+                    const boxedCheckConfusions = {
+                        '6': ['5', '8', '0'], '5': ['6', '8', '3'], '8': ['0', '6', '5', '3', '9'],
+                        '0': ['8', '6', '9'], '9': ['8', '4', '0'], '3': ['8', '5', '2'],
+                        '2': ['7', '3'], '7': ['1', '2'], '1': ['7', '4'], '4': ['9', '1']
+                    };
+                    if (computedChk >= 0 && (boxedCheckConfusions[chk] || []).includes(String(computedChk))) {
+                        return `${p} ${d}-${computedChk}`;
+                    }
+                    // Step 3: Tier-2 & Tier-3 single-digit OCR swaps on the 6-digit serial
+                    const lowerTiers = [
+                        { '8': ['0'], '0': ['8', '6', '9'], '6': ['0'], '9': ['0'], '5': ['8', '3'], '3': ['5'] },
                         { '1': ['7', '4', '2'], '7': ['1', '2'], '4': ['1', '9'], '2': ['7', '3'], '9': ['4'], '3': ['2'] }
                     ];
-                    for (const tier of digitSwapTiers) {
+                    for (const tier of lowerTiers) {
                         for (let i = 5; i >= 0; i--) {
                             const alts = tier[d[i]] || [];
                             for (const alt of alts) {
@@ -21638,7 +21900,7 @@ window.renderPrepravaGoogleCalendarView = function(grid, list, bar, depoMatchedT
                             }
                         }
                     }
-                    // Try single-letter OCR confusion swap in first 3 letters of prefix (e.g. DVLU/CVLU/QVLU -> OVLU)
+                    // Step 4: Single-letter OCR confusion swap in first 3 letters of prefix (e.g. DVLU/CVLU/QVLU -> OVLU)
                     const letterSwaps = {
                         'D': ['O'], 'C': ['O'], 'Q': ['O'], 'G': ['O', 'C'], 'O': ['D', 'C', 'Q'],
                         'I': ['L', 'T'], 'L': ['I'], 'V': ['U', 'Y', 'W'], 'W': ['V', 'M'], 'M': ['N', 'H'], 'N': ['M', 'H'],
@@ -21796,7 +22058,7 @@ window.renderPrepravaGoogleCalendarView = function(grid, list, bar, depoMatchedT
                     .filter(Boolean);
 
                 // Clean vertical door locking-rod OCR artifacts between owner code, 6-digit serial, and boxed check digit
-                // (e.g. "OVLU | 241816 | 2" or "OVLU I 241816 [2]" -> "OVLU 241816 2")
+                // (e.g. "OVLU | 241816 | 2", "CMAU | 585181 [5]" or "CMAU I 5851816" -> "CMAU 5851816")
                 const cleanLockingBars = (s) => String(s || '')
                     .replace(/[\[\]()|{}\/\\:]+/g, ' ')
                     .replace(/\s+[Il!]\s+/g, ' ')
@@ -21809,10 +22071,10 @@ window.renderPrepravaGoogleCalendarView = function(grid, list, bar, depoMatchedT
                     candidates.push({ cand, score: window.CONTAINER_OCR_METHODOLOGY.scoreDesignationCandidate(cand) });
                 };
 
-                // Standard 4-letter ISO ending in U/J/Z (or OCR-confused 0/O/V) + 6 digits + optional check digit
+                // Standard 4-letter ISO ending in U/J/Z (or OCR-confused 0/O/V) + 6 or 7 digits + optional check digit
                 for (const rawLine of lines) {
                     const line = cleanLockingBars(rawLine);
-                    const mStd = line.match(/\b([A-Za-z0]{3}[UuJjZz0OoVv])[\s\-_.]+([0-9OQoIlZSB]{6})(?:[\s\-_.]+([0-9OQoIlZSB]))?\b/);
+                    const mStd = line.match(/\b([A-Za-z0]{3}[UuJjZz0OoVv])[\s\-_.]+([0-9OQoIlZSB]{6})(?:[\s\-_.]*([0-9OQoIlZSB]))?\b/);
                     if (mStd) {
                         const p1 = window.CONTAINER_OCR_METHODOLOGY.normalizeLetters(mStd[1]);
                         const p2 = window.CONTAINER_OCR_METHODOLOGY.normalizeDigits(mStd[2]);
@@ -21821,7 +22083,7 @@ window.renderPrepravaGoogleCalendarView = function(grid, list, bar, depoMatchedT
                             pushCand(window.CONTAINER_OCR_METHODOLOGY.validateAndRepairIso6346(p1, p2, p3));
                         }
                     }
-                    const m34 = line.match(/\b([A-Za-z]{3,4})[\s\-_.]+([0-9OQoIlZSB]{6})[\s\-_.]+([0-9OQoIlZSB])\b/);
+                    const m34 = line.match(/\b([A-Za-z]{3,4})[\s\-_.]+([0-9OQoIlZSB]{6})[\s\-_.]*([0-9OQoIlZSB])\b/);
                     if (m34) {
                         const p1 = window.CONTAINER_OCR_METHODOLOGY.normalizeLetters(m34[1]);
                         const p2 = window.CONTAINER_OCR_METHODOLOGY.normalizeDigits(m34[2]);
@@ -21831,11 +22093,41 @@ window.renderPrepravaGoogleCalendarView = function(grid, list, bar, depoMatchedT
                         }
                     }
                 }
-                for (let i = 0; i < lines.length - 1; i++) {
-                    const l1 = cleanLockingBars(lines[i]).toUpperCase();
-                    const l2 = cleanLockingBars(lines[i + 1]);
+
+                // Cross-line / cross-locking-bar pairing (handles vertical locking rods splitting CMAU and 585181 [5] into separate columns/lines!)
+                const cleanedLines = lines.map(cleanLockingBars);
+                const ownerTokens = [];
+                const serialTokens = [];
+                for (let i = 0; i < cleanedLines.length; i++) {
+                    const uLine = cleanedLines[i].toUpperCase();
+                    for (const pm of uLine.matchAll(/\b([A-Z0]{3}[UJZ0OV])\b/g)) {
+                        const p1 = window.CONTAINER_OCR_METHODOLOGY.normalizeLetters(pm[1]);
+                        if (p1.length === 4 && !window.CONTAINER_OCR_METHODOLOGY.isForbiddenTechnicalPrefix(p1)) {
+                            ownerTokens.push({ lineIdx: i, prefix: p1 });
+                        }
+                    }
+                    for (const dm of cleanedLines[i].matchAll(/\b([0-9OQoIlZSB]{6})(?:[\s\-_.]*([0-9OQoIlZSB]))?\b/g)) {
+                        const p2 = window.CONTAINER_OCR_METHODOLOGY.normalizeDigits(dm[1]).replace(/\D/g, '');
+                        const p3 = window.CONTAINER_OCR_METHODOLOGY.normalizeDigits(dm[2] || '').replace(/\D/g, '');
+                        if (p2.length === 6) {
+                            serialTokens.push({ lineIdx: i, num6: p2, check: p3 });
+                        }
+                    }
+                }
+                for (const ow of ownerTokens) {
+                    for (const sr of serialTokens) {
+                        if (Math.abs(ow.lineIdx - sr.lineIdx) <= 6) {
+                            pushCand(window.CONTAINER_OCR_METHODOLOGY.validateAndRepairIso6346(ow.prefix, sr.num6, sr.check));
+                        }
+                    }
+                }
+
+                // Legacy adjacent-line pairing for partial prefixes (e.g. LU / 297591 9)
+                for (let i = 0; i < cleanedLines.length - 1; i++) {
+                    const l1 = cleanedLines[i].toUpperCase();
+                    const l2 = cleanedLines[i + 1];
                     const pMatch = l1.match(/(?:^|\s|\.)([A-Z]{3}[UJZ])\s*$/) || l1.match(/\b([A-Z]{3}[UJZ])\b/) || l1.match(/(?:^|\s|\.)([A-Z]{1,3}[UJZ])\s*$/) || l1.match(/\b([A-Z]{3,4})\b/);
-                    const dMatch = l2.match(/^\s*([0-9OQoIlZSB]{6})(?:\s+([0-9OQoIlZSB]))?\b/) || l2.match(/\b([0-9OQoIlZSB]{6})(?:\s+([0-9OQoIlZSB]))?\b/);
+                    const dMatch = l2.match(/^\s*([0-9OQoIlZSB]{6})(?:[\s\-_.]*([0-9OQoIlZSB]))?\b/) || l2.match(/\b([0-9OQoIlZSB]{6})(?:[\s\-_.]*([0-9OQoIlZSB]))?\b/);
                     if (pMatch && dMatch) {
                         const p1 = window.CONTAINER_OCR_METHODOLOGY.normalizeLetters(pMatch[1]);
                         const p2 = window.CONTAINER_OCR_METHODOLOGY.normalizeDigits(dMatch[1]);
@@ -21845,7 +22137,7 @@ window.renderPrepravaGoogleCalendarView = function(grid, list, bar, depoMatchedT
                         }
                     }
                 }
-                const normFallback = window.normalizeContainerDesignationJs(lines.map(cleanLockingBars).join('\n') || txt, photoHint);
+                const normFallback = window.normalizeContainerDesignationJs(cleanedLines.join('\n') || txt, photoHint, String(rawText || ''));
                 pushCand(normFallback);
                 if (candidates.length > 0) {
                     candidates.sort((a, b) => b.score - a.score);
@@ -21854,7 +22146,7 @@ window.renderPrepravaGoogleCalendarView = function(grid, list, bar, depoMatchedT
                 return normFallback;
             },
             prepareAllCropsFromDataUrl: async (dataUrl) => {
-                const empty = { mainAiJpeg: null, firstRow: null, verticalCol: null, corner: null, sticker: null };
+                const empty = { mainAiJpeg: null, firstRow: null, topRightHeader: null, verticalCol: null, corner: null, sticker: null };
                 try {
                     const img = await new Promise((resolve, reject) => {
                         const i = new Image();
@@ -21917,13 +22209,16 @@ window.renderPrepravaGoogleCalendarView = function(grid, list, bar, depoMatchedT
                     // Expanded vertical range (0.02..0.64) so upward-tilted container doors (e.g. OVLU 241816 [2]) are never clipped
                     const firstRow = makeCrop(0.03, 0.02, 0.94, 0.62, 1200, 950, 1150, false);
                     await yieldFrame();
+                    // Tight high-res upper-right door header crop specifically for ISO owner code + 6 digits + boxed check digit (e.g. CMAU | 585181 [5])
+                    const topRightHeader = makeCrop(0.42, 0.04, 0.56, 0.42, 1200, 760, 1200, false);
+                    await yieldFrame();
                     const verticalCol = makeCrop(0.44, 0.08, 0.50, 0.76, 900, 1200, 1150, true);
                     await yieldFrame();
                     const startXFrac = (img.width <= img.height * 1.15) ? 0.04 : 0.16;
                     const corner = makeCrop(startXFrac, 0, 1 - startXFrac, 0.72, 1150, 1100, 1100, false);
                     await yieldFrame();
                     const sticker = makeCrop(0.12, 0.08, 0.76, 0.65, 1050, 1050, 1000, false);
-                    return { mainAiJpeg, firstRow, verticalCol, corner, sticker };
+                    return { mainAiJpeg, firstRow, topRightHeader, verticalCol, corner, sticker };
                 } catch (e) {
                     return empty;
                 }
@@ -21934,7 +22229,7 @@ window.renderPrepravaGoogleCalendarView = function(grid, list, bar, depoMatchedT
             cropStickerRegionDataUrl: async (dataUrl) => (await window.CONTAINER_OCR_METHODOLOGY.prepareAllCropsFromDataUrl(dataUrl)).sticker
         };
 
-        window.normalizeContainerDesignationJs = (rawDesig, photoHint = '') => {
+        window.normalizeContainerDesignationJs = (rawDesig, photoHint = '', contextRawText = '') => {
             const hintStr = String(photoHint || '').trim();
             const digitsOnly = hintStr.replace(/\D/g, '');
             let fallbackSuffix = '01';
@@ -21950,6 +22245,10 @@ window.renderPrepravaGoogleCalendarView = function(grid, list, bar, depoMatchedT
 
             const raw = String(rawDesig || '').trim();
             if (!raw) return `XXX ${fallbackSuffix}`;
+            const fullContext = `${raw} ${String(contextRawText || '')}`;
+            const isShippingCtx = window.CONTAINER_OCR_METHODOLOGY.hasShippingContainerIndicators(fullContext);
+            const isPlaqueCtx = window.CONTAINER_OCR_METHODOLOGY.hasCompanyPlaqueIndicators(fullContext);
+
             // Never allow KONT-XX; always enforce XXX <poslední 2 znaky fotografie>
             if (/^(?:XXX|KONT)/i.test(raw)) {
                 const trailingDigits = raw.replace(/\D/g, '');
@@ -21963,7 +22262,7 @@ window.renderPrepravaGoogleCalendarView = function(grid, list, bar, depoMatchedT
             }
             // If "ul." from "ul. Pavlovova" was erroneously paired with a 5-8 digit plaque number (e.g. "UL 695275", "UL 115846", "UL 356367"), convert to SK <number>
             const ulPlaqueMatch = raw.match(/^UL[\s\-_./]*(\d{4,8})$/i);
-            if (ulPlaqueMatch) {
+            if (ulPlaqueMatch && !isShippingCtx) {
                 return `SK ${ulPlaqueMatch[1]}`;
             }
 
@@ -21980,7 +22279,6 @@ window.renderPrepravaGoogleCalendarView = function(grid, list, bar, depoMatchedT
             }
 
             // PRIORITY 1B: Residential container OB (3 to 8 digits, e.g. OB 1101059, OB 8967, OB 0727, OB 0878)
-            // If OB is on one line and 1101059 is below it while 700 (from 700 30) was also present, never let 700/0700 beat a 4-8 digit container number!
             const obMatches = [...cleanedRaw.matchAll(/\b(?:OB|OBYTN[ÝY]|OBYT)\s*[-_./:\s]*([0-9OQoIlZSB]{3,8})\b/gi)];
             for (const obMatch of obMatches) {
                 const num = window.CONTAINER_OCR_METHODOLOGY.normalizeDigits(obMatch[1]).replace(/\D/g, '');
@@ -22018,7 +22316,7 @@ window.renderPrepravaGoogleCalendarView = function(grid, list, bar, depoMatchedT
                 .replace(/[\[\]()|{}\/\\:]+/g, ' ')
                 .replace(/\s+[Il!]\s+/g, ' ');
 
-            // PRIORITY 2A-1: Standard 4-letter ISO 6346 owner code ending in U, J, or Z (e.g. OVLU 241816-2, MEDU 311432-9, CARU 002238-0)
+            // PRIORITY 2A-1: Standard 4-letter ISO 6346 owner code ending in U, J, or Z (including contiguous 7-digit e.g. CMAU 5851816 -> CMAU 585181-5)
             const stdIsoMatches = [...unboxedIsoInput.matchAll(/\b([A-Za-z0]{3}[UuJjZz0OoVv])[\s\-_.]*([0-9OQoIlZSB]{6})[\s\-_.]*([0-9OQoIlZSB])\b/g)];
             for (const m of stdIsoMatches) {
                 const prefix = window.CONTAINER_OCR_METHODOLOGY.normalizeLetters(m[1]);
@@ -22041,7 +22339,6 @@ window.renderPrepravaGoogleCalendarView = function(grid, list, bar, depoMatchedT
             }
 
             // PRIORITY 2B: Partially covered prefix by sticker (1 or 2 visible letters + 6 digits + check digit).
-            // Strict rule: Never reconstruct hidden prefix letters! Show only visible letters.
             const partialIsoMatches = [...unboxedIsoInput.matchAll(/\b([A-Za-z]{1,2})[\s\-_.]*([0-9OQoIlZSB]{6})[\s\-_.]*([0-9OQoIlZSB])\b/g)];
             for (const m of partialIsoMatches) {
                 const prefix = window.CONTAINER_OCR_METHODOLOGY.normalizeLetters(m[1]);
@@ -22079,28 +22376,31 @@ window.renderPrepravaGoogleCalendarView = function(grid, list, bar, depoMatchedT
                 }
             }
 
-            // Pure digits: 9-digit Containex frame number (e.g. 152546228) or 4-8 digit internal plaque number (e.g. 25125, 695275, 115846 -> SK <digits>)
+            // Pure digits: 9-digit Containex frame number (e.g. 152546228) or 4-8 digit internal plaque number (ONLY when NOT a shipping container!)
             const pureDigits = sanitizedIsoInput.replace(/\D/g, '');
             const compactInput = sanitizedIsoInput.replace(/\s+/g, '');
             if (pureDigits && pureDigits.length === compactInput.length) {
                 if (pureDigits.length === 9) {
                     return pureDigits;
                 }
-                if (pureDigits.length >= 4 && pureDigits.length <= 8 && pureDigits !== '2701' && pureDigits !== '70030') {
+                if (!isShippingCtx && pureDigits.length >= 4 && pureDigits.length <= 8 && pureDigits !== '2701' && pureDigits !== '70030') {
                     return `SK ${pureDigits}`;
                 }
             }
 
-            // Standalone 5-8 digit serial left on a PRONÁJEM plaque after stripping company contact info
-            const standalonePlaqueSerial = sanitizedIsoInput.match(/\b(\d{5,8})\b/);
-            if (standalonePlaqueSerial && standalonePlaqueSerial[1] !== '70030' && standalonePlaqueSerial[1] !== '270150') {
-                return `SK ${standalonePlaqueSerial[1]}`;
+            // Standalone 5-8 digit serial ONLY on a confirmed PRONÁJEM / KONTEJNERY OSTRAVA plaque (NEVER on shipping containers!)
+            if (isPlaqueCtx && !isShippingCtx) {
+                const standalonePlaqueSerial = sanitizedIsoInput.match(/\b(\d{5,8})\b/);
+                if (standalonePlaqueSerial && standalonePlaqueSerial[1] !== '70030' && standalonePlaqueSerial[1] !== '270150') {
+                    return `SK ${standalonePlaqueSerial[1]}`;
+                }
             }
 
             return `XXX ${fallbackSuffix}`;
         };
 
         async function analyzePhotoCanvasClientSide(dataUrl, fileHintName = '') {
+            // Color & approximate aspect-ratio fallback ONLY — NEVER fabricate 'condition' (Stav) without AI!
             const info = { designation: '', type: "Lodní 20' DV", color: 'Modrý', description: '', condition: '', spz: '' };
             if (fileHintName) {
                 const baseName = String(fileHintName).replace(/\.[^.]+$/, '');
@@ -22125,39 +22425,15 @@ window.renderPrepravaGoogleCalendarView = function(grid, list, bar, depoMatchedT
                 const ctx = canvas.getContext('2d', { willReadFrequently: true });
                 ctx.drawImage(img, 0, 0, w, h);
 
-                // Analyze sky ratio in top strip (to detect containers stacked high / photographed from below)
-                const topData = ctx.getImageData(0, 0, w, Math.floor(h * 0.28)).data;
-                let topSkyPx = 0, topTotalPx = 0;
-                for (let p = 0; p < topData.length; p += 16) {
-                    const r = topData[p] / 255, g = topData[p + 1] / 255, b = topData[p + 2] / 255;
-                    const max = Math.max(r, g, b), min = Math.min(r, g, b);
-                    const d = max - min;
-                    const s = max === 0 ? 0 : d / max;
-                    let hue = 0;
-                    if (d !== 0) {
-                        if (max === r) hue = ((g - b) / d) % 6;
-                        else if (max === g) hue = (b - r) / d + 2;
-                        else hue = (r - g) / d + 4;
-                        hue = Math.round(hue * 60);
-                        if (hue < 0) hue += 360;
-                    }
-                    topTotalPx++;
-                    if ((hue >= 185 && hue <= 245 && s >= 0.18 && max >= 0.48) || (s < 0.12 && max > 0.80)) {
-                        topSkyPx++;
-                    }
-                }
-
-                // Analyze container body (middle-lower region avoids sky)
                 const imgData = ctx.getImageData(Math.floor(w * 0.16), Math.floor(h * 0.25), Math.floor(w * 0.68), Math.floor(h * 0.60)).data;
                 const buckets = { 'Bílý': 0, 'Žlutý': 0, 'Modrý': 0, 'Zelený': 0, 'Červený': 0, 'Černý': 0, 'Antracit': 0, 'Šedý': 0 };
-                let rustPx = 0, bodyPx = 0;
                 for (let p = 0; p < imgData.length; p += 12) {
                     const r = imgData[p] / 255, g = imgData[p + 1] / 255, b = imgData[p + 2] / 255;
                     const max = Math.max(r, g, b), min = Math.min(r, g, b);
                     const d = max - min;
                     const s = max === 0 ? 0 : d / max;
                     const v = max;
-                    if (v > 0.96 && s < 0.08) continue; // skip bright sky/glare
+                    if (v > 0.96 && s < 0.08) continue;
                     let hue = 0;
                     if (d !== 0) {
                         if (max === r) hue = ((g - b) / d) % 6;
@@ -22165,11 +22441,6 @@ window.renderPrepravaGoogleCalendarView = function(grid, list, bar, depoMatchedT
                         else hue = (r - g) / d + 4;
                         hue = Math.round(hue * 60);
                         if (hue < 0) hue += 360;
-                    }
-                    bodyPx++;
-                    // Detect rust/brown-orange patches on non-red/yellow surfaces
-                    if (hue >= 10 && hue <= 34 && s >= 0.34 && v >= 0.18 && v <= 0.62) {
-                        rustPx++;
                     }
                     if (v < 0.17 && s < 0.30) {
                         buckets['Černý']++;
@@ -22202,17 +22473,7 @@ window.renderPrepravaGoogleCalendarView = function(grid, list, bar, depoMatchedT
                 } else {
                     info.type = "Lodní 20' DV";
                 }
-                // Visual condition heuristic (4 concise Czech words — used only if Cloud Gemini AI isn't available)
-                const rustRatio = bodyPx > 0 ? (rustPx / bodyPx) : 0;
-                const skyRatio = topTotalPx > 0 ? (topSkyPx / topTotalPx) : 0;
-                const isRedOrYellow = bestColor === 'Červený' || bestColor === 'Žlutý';
-                if (!isRedOrYellow && rustRatio > 0.14) {
-                    info.condition = skyRatio > 0.38 ? 'Rezavý, v horním patře' : 'Rezavý, opotřebený povrch';
-                } else if (!isRedOrYellow && rustRatio > 0.05) {
-                    info.condition = skyRatio > 0.38 ? 'Mírná koroze, horní patro' : 'Mírná koroze, běžný stav';
-                } else {
-                    info.condition = skyRatio > 0.38 ? 'Zachovalý, čistý, horní patro' : 'Zachovalý, čistý, bez rzi';
-                }
+                info.condition = '';
                 info.description = window.formatShortContainerDescJs(info.color, info.type, '', info.designation);
                 canvas.width = 0; canvas.height = 0;
             } catch (e) {}
@@ -22230,7 +22491,7 @@ window.renderPrepravaGoogleCalendarView = function(grid, list, bar, depoMatchedT
             });
         }
 
-        async function runBrowserLocalOcrOnContainerCrops(mainAiJpeg, firstRowDoorDataUrl, verticalColDataUrl, cornerDataUrl, stickerDataUrl, fileHintName = '') {
+        async function runBrowserLocalOcrOnContainerCrops(mainAiJpeg, firstRowDoorDataUrl, topRightHeaderDataUrl, verticalColDataUrl, cornerDataUrl, stickerDataUrl, fileHintName = '') {
             try {
                 const TesseractLib = await ensureBrowserTesseractLoaded();
                 if (!TesseractLib || typeof TesseractLib.recognize !== 'function') return { designation: '', detectedType: '', rawText: '' };
@@ -22243,14 +22504,15 @@ window.renderPrepravaGoogleCalendarView = function(grid, list, bar, depoMatchedT
                         return '';
                     }
                 };
-                // 1. Run parallel OCR across full uncropped image, expanded door band, sticker, and vertical column
-                const [fullTxt, firstRowTxt, stickerTxt, vertColTxt] = await Promise.all([
+                // 1. Run parallel OCR across full image, tight top-right header (CMAU | 585181 [5]), expanded door band, sticker, and vertical column
+                const [topRightTxt, fullTxt, firstRowTxt, stickerTxt, vertColTxt] = await Promise.all([
+                    recognizeCrop(topRightHeaderDataUrl),
                     recognizeCrop(mainAiJpeg),
                     recognizeCrop(firstRowDoorDataUrl),
                     recognizeCrop(stickerDataUrl),
                     recognizeCrop(verticalColDataUrl)
                 ]);
-                const chunks = [fullTxt, firstRowTxt, stickerTxt, vertColTxt].filter(Boolean);
+                const chunks = [topRightTxt, firstRowTxt, fullTxt, stickerTxt, vertColTxt].filter(Boolean);
                 const scored = [];
                 const evalText = (t) => {
                     if (!t) return;
@@ -22259,8 +22521,9 @@ window.renderPrepravaGoogleCalendarView = function(grid, list, bar, depoMatchedT
                         scored.push({ cand, score: window.CONTAINER_OCR_METHODOLOGY.scoreDesignationCandidate(cand) });
                     }
                 };
-                evalText(fullTxt);
+                evalText(topRightTxt);
                 evalText(firstRowTxt);
+                evalText(fullTxt);
                 evalText(stickerTxt);
                 evalText(vertColTxt);
                 evalText(chunks.join('\n'));
@@ -22289,12 +22552,26 @@ window.renderPrepravaGoogleCalendarView = function(grid, list, bar, depoMatchedT
         }
 
         async function analyzePhotoDirectPcBrowserAiAndOcr(dataUrl, kind = 'container', fileHintName = '') {
-            // 1. Try connected mobile ShareServer endpoint (/api/analyze-photo) if available (35s timeout for full Gemini + ML Kit)
-            if (window.location.protocol.startsWith('http')) {
+            let aiStatus = 'unavailable';
+            let aiMessage = 'AI není nastavena — klikněte na Nastavit AI a stav doplňte ručně';
+
+            // 1. Try connected Android ShareServer endpoint (/api/analyze-photo) via current HTTP origin OR configured local Wi-Fi bridge URL
+            const bridgeBase = (() => {
+                try {
+                    const b = String(localStorage.getItem('ko_ai_bridge_url') || '').trim().replace(/\/+$/, '');
+                    if (/^https?:\/\/[^/\s]+/i.test(b)) return b;
+                } catch (e) {}
+                return '';
+            })();
+            const serverEndpoints = [];
+            if (window.location.protocol.startsWith('http')) serverEndpoints.push('/api/analyze-photo');
+            if (bridgeBase) serverEndpoints.push(`${bridgeBase}/api/analyze-photo`);
+
+            for (const endpoint of serverEndpoints) {
                 try {
                     const acLocal = typeof AbortController !== 'undefined' ? new AbortController() : null;
                     const tLocal = acLocal ? setTimeout(() => acLocal.abort(), 35000) : null;
-                    const resp = await fetch('/api/analyze-photo', {
+                    const resp = await fetch(endpoint, {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify({ dataUrl, kind, hint: fileHintName || '' }),
@@ -22303,16 +22580,24 @@ window.renderPrepravaGoogleCalendarView = function(grid, list, bar, depoMatchedT
                     if (tLocal) clearTimeout(tLocal);
                     if (resp.ok) {
                         const parsed = await resp.json();
-                        if (parsed && ((parsed.designation && !String(parsed.designation).toUpperCase().startsWith('XXX')) || parsed.jmeno || parsed.firma || parsed.soldCustomerName)) {
+                        if (parsed && ((parsed.designation && !String(parsed.designation).toUpperCase().startsWith('XXX')) || parsed.jmeno || parsed.firma || parsed.soldCustomerName || parsed.aiStatus)) {
                             if (parsed.designation) {
                                 parsed.designation = window.normalizeContainerDesignationJs(parsed.designation, fileHintName);
                             }
-                            if (!parsed.designation || !parsed.designation.startsWith('XXX')) {
+                            if (!parsed.aiStatus) {
+                                parsed.aiStatus = parsed.condition ? 'ok' : 'unavailable';
+                            }
+                            if (!parsed.designation || !parsed.designation.startsWith('XXX') || parsed.aiStatus === 'ok') {
                                 return parsed;
                             }
                         }
                     }
-                } catch (e) {}
+                } catch (e) {
+                    if (endpoint.startsWith('http')) {
+                        aiStatus = 'error';
+                        aiMessage = 'Mobilní Wi-Fi most neodpovídá — stav doplňte ručně';
+                    }
+                }
             }
 
             if (!(kind === 'container' || kind === 'kontejner' || kind === 'transport' || kind === 'preprava')) {
@@ -22323,68 +22608,72 @@ window.renderPrepravaGoogleCalendarView = function(grid, list, bar, depoMatchedT
             const {
                 mainAiJpeg,
                 firstRow: firstRowDoorDataUrl,
+                topRightHeader: topRightHeaderDataUrl,
                 verticalCol: verticalColDataUrl,
                 corner: cornerDataUrl,
                 sticker: stickerDataUrl
             } = await window.CONTAINER_OCR_METHODOLOGY.prepareAllCropsFromDataUrl(dataUrl);
 
-            // 2. Direct browser Gemini Vision API + sharpened crops
-            const apiKey = window.__GEMINI_API_KEY__ || localStorage.getItem('ko_gemini_api_key') || 'AIzaSyBkkArHtJZbNtqejCb8BbuVt4R5Dr66GKE';
+            // 2. Direct browser Gemini Vision API using ONLY user-configured local key (NEVER the invalid hardcoded Firebase key!)
+            const rawKey = (() => {
+                try {
+                    return String(window.__GEMINI_API_KEY__ || localStorage.getItem('ko_gemini_api_key') || '').trim();
+                } catch (e) { return ''; }
+            })();
+            const invalidFallbackKeys = new Set(['', 'MY_GEMINI_API_KEY', 'AIzaSyBkkArHtJZbNtqejCb8BbuVt4R5Dr66GKE']);
+            const apiKey = invalidFallbackKeys.has(rawKey) ? '' : rawKey;
+
             let aiJson = null;
-            if (apiKey && apiKey !== 'MY_GEMINI_API_KEY') {
+            if (apiKey) {
                 try {
                     const mainSrc = mainAiJpeg || dataUrl;
                     const mimeMatch = String(mainSrc || '').match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,/);
                     const mainMime = mimeMatch ? mimeMatch[1] : 'image/jpeg';
                     const base64Main = String(mainSrc || '').includes(',') ? mainSrc.split(',')[1] : mainSrc;
                     const base64FirstRow = firstRowDoorDataUrl && firstRowDoorDataUrl.includes(',') ? firstRowDoorDataUrl.split(',')[1] : null;
+                    const base64TopRightHeader = topRightHeaderDataUrl && topRightHeaderDataUrl.includes(',') ? topRightHeaderDataUrl.split(',')[1] : null;
                     const base64VerticalCol = verticalColDataUrl && verticalColDataUrl.includes(',') ? verticalColDataUrl.split(',')[1] : null;
                     const base64Corner = cornerDataUrl && cornerDataUrl.includes(',') ? cornerDataUrl.split(',')[1] : null;
                     const base64Sticker = stickerDataUrl && stickerDataUrl.includes(',') ? stickerDataUrl.split(',')[1] : null;
-                    const prompt = `Jsi expertní systém pro čtení označení kontejnerů z fotografií podle závazné firemní metodiky (sjednoceno s mobilní aplikací):
+                    const prompt = `Jsi expertní systém pro čtení označení kontejnerů a realistické hodnocení jejich vizuálního stavu z fotografií:
 1. PRIORITA 1 (Interní štítek / cedule PRONÁJEM s označením OB, SK, MA plus číslo - NEJVYŠŠÍ PRIORITA):
    - Skladové kontejnery ('SK'): 'SK' + 3 až 8 číslic (např. 'SK 6240221', 'SK 0789', 'SK 0857', 'SK 25125'). Typ: 'Skladový'.
-   - Obytné kontejnery ('OB'): 'OB' + 3 až 8 číslic (např. 'OB 1101059', 'OB 8967', 'OB 0727', 'OB 0878', 'OB 160560'). Typ: 'Obytný'.
+   - Obytné kontejnery ('OB'): 'OB' + 3 až 8 číslic (např. 'OB 1101059', 'OB 8967', 'OB 0727', 'OB 0878'). Typ: 'Obytný'.
    - KRITICKÉ PRAVIDLO PRO BÍLOU CEDULI "PRONÁJEM / KONTEJNERY OSTRAVA s.r.o.":
-     • V LEVÉM SLOUPCI cedule pod logem KONTEJNERY OSTRAVA je skutečné označení kontejneru. Může být napsáno NA DVOU ŘÁDCÍCH POD SEBOU (např. na 1. řádku 'OB' a přímo pod ním na 2. řádku '1101059' -> vždy spoj do 'OB 1101059'!), nebo na jednom řádku v rámečku (např. 'OB 0727', 'OB 0878', 'MA 0724'), případně jako samotné interní číslo pod logem vlevo (např. '115846' -> 'SK 115846', '695275' -> 'SK 695275', '25125' -> 'SK 25125').
-     • V PRAVÉM SLOUPCI cedule PRONÁJEM jsou firemní kontakty a adresa ('+420 608 813 484', '+420 596 744 001', '+420 733 609 813', 'ul. Pavlovova 2701/50', '700 30 Ostrava-Zábřeh', 'www.kontejnery-ostrava.cz'). Tyto kontaktní údaje v pravém sloupci STRIKTNĚ IGNORUJ!
-     • NIKDY nespojuj 'OB' z levého sloupce s PSČ '700 30' z pravého sloupce (výsledek 'OB 0700' nebo 'OB 700' je ZAKÁZANÁ CHYBA — správně je číslo přímo pod 'OB', např. 'OB 1101059'!).
-     • NIKDY nespojuj zkratku ulice 'ul.' z 'ul. Pavlovova' s číslem kontejneru (výsledek 'UL 695275' nebo 'UL 115846' je ZAKÁZANÁ CHYBA — správně je 'SK 695275', 'SK 115846'!).
-2. PRIORITA 2 (Mezinárodní formát ISO 6346 - VODOROVNÝ 1. ŘÁDEK NEBO SVISLÝ SLOUPEC V PRAVÉM PROLISU!):
-   - a) Vodorovné značení: V pravém horním rohu vrat kontejneru identifikuj VŽDY POUZE PRVNÍ (NEJVYŠŠÍ) ŘÁDEK S TEXTY, kde je 4místný kód vlastníka končící na 'U', 'J' nebo 'Z' (např. 'OVLU', 'MEDU', 'HNKU', 'PSXU', 'CAIU', 'CARU', 'DSFU', 'MSCU') a 6místné číslo s pomlčkou a kontrolní číslicí v rámečku (např. 'OVLU 241816-2', 'MEDU 311432-9', 'OVLU 220728-3', 'HNKU 625609-5', 'CARU 002238-0'). Pozor: mezi 4 písmeny a 6 číslicemi bývá svislá tyč zamykání vrat — tyč NENÍ znak!
-   - b) Svislé (sloupcové) značení v pravém prolisu stěny/vrat: Znaky označení mohou být napsány SVISLE POD SEBOU po jednotlivých písmenech a číslicích v jednom sloupci (např. 'OVLU 241816-2').
-   - c) Rozměrový kód na 2. řádku ('45G1' = Lodní 40' HC, '42G1' = Lodní 40' DV, '22G1' = Lodní 20' DV) použij pro určení pole 'type', ale NIKDY ho nemíchej do označení!
-   - d) STRIKTNĚ ODFILTRUJ A IGNORUJ váhové tabulky ('M. G. W.', 'MAX. GROSS', 'TARE', 'NET', 'PAYLOAD', 'CU. CAP.', 'KGS', 'LBS').
-3. PRIORITA 3 (Částečně zakrytý prefix - REKONSTRUKCE SE NEPROVÁDÍ!):
-   - Pokud je začátek 4místného prefixu přelepený nálepkou nebo mimo záběr a viditelné je pouze koncové 'U' nebo 'LU' před 6místným číslem, zapiš POUZE viditelná písmena (např. 'LU 297591-9', 'U 272460-5').
-4. PRIORITA 4 (Nečitelné):
-   - Vrať 'XXX 01' (nikdy 'KONT-XX' ani 'LBS ...').
+     • V LEVÉM SLOUPCI pod logem je skutečné označení kontejneru (může být na dvou řádcích, např. 'OB' a pod ním '1101059' -> 'OB 1101059').
+     • V PRAVÉM SLOUPCI jsou kontakty a PSČ ('700 30 Ostrava-Zábřeh', 'ul. Pavlovova 2701/50', telefony). Tyto údaje STRIKTNĚ IGNORUJ!
+2. PRIORITA 2 (Mezinárodní formát ISO 6346 - LODNÍ KONTEJNERY):
+   - V pravém horním rohu vrat identifikuj PRVNÍ ŘÁDEK S TEXTY: 4písmenný kód vlastníka končící na 'U', 'J' nebo 'Z' (např. 'CMAU', 'OVLU', 'MEDU', 'HNKU', 'CAIU', 'CARU', 'MSCU') + 6místné číslo + pomlčka + kontrolní číslice v rámečku (např. 'CMAU 585181-5', 'OVLU 241816-2', 'MEDU 311432-9').
+   - POZOR: Mezi 4 písmeny (např. 'CMAU', 'OVLU') a 6 číslicemi bývá svislá zamykací tyč vrat — tyč NENÍ znak! Přečti kód z obou stran tyče jako jeden celek.
+   - Rozměrový kód na 2. řádku ('45G1' = Lodní 40' HC, '42G1' = Lodní 40' DV, '22G1' = Lodní 20' DV) zapiš do pole 'type', NIKDY ho nemíchej do označení a NIKDY z lodního kontejneru nedělej 'SK'!
+   - STRIKTNĚ IGNORUJ váhové tabulky ('MAX. GROSS', 'TARE', 'NET', 'CU. CAP.', 'KGS', 'LBS') i logo dopravce ('CMA CGM').
+3. PRIORITA 3 (Částečně zakrytý prefix - BEZ REKONSTRUKCE):
+   - Pokud je část prefixu přelepená, zapiš jen viditelná písmena (např. 'LU 297591-9', 'U 272460-5').
+4. PRIORITA 4 (Nečitelné): Vrať 'XXX 01'.
 5. BARVA KONTEJNERU ('color') A PRAVIDLO OVL:
    - Vyber barvu (Bílý, Žlutý, Modrý, Zelený, Červený, Černý, Šedý, Antracit).
-   - ZÁVAZNÉ PRAVIDLO: Kontejnery s označením začínajícím na 'OVL' (např. OVLU ...) jsou VŽDY buď 'Zelený' nebo 'Antracit'! Nikdy Šedý ani jiná barva!
+   - ZÁVAZNÉ PRAVIDLO: Kontejnery začínající na 'OVL' (např. OVLU ...) jsou VŽDY buď 'Zelený' nebo 'Antracit'!
 6. POPIS KONTEJNERU ('description' — POVINNÉ, CCA 4 SLOVA):
-   - Popiš typ, barvu rámu, barvu stěn a dispozici (okna/dveře).
-   - Příklady: 'Obytný, Zelený rám, Bílé stěny, 2x okno' nebo 'Lodní 40 HC, antracit rám i stěny' nebo 'Lodní červený rám i stěny'.
-7. STAV KONTEJNERU ('condition' — POVINNÉ, CCA 4 SLOVA ZÁSADNÍCH VIZUÁLNÍCH VĚCÍ):
-   - VŽDY vyplň! Přibližně 4 slovy popiš zásadní vizuální stav a umístění: např. 'Rezavý, promáčklé dveře', 'Nový, čistý, v přízemí', 'V horním patře na kontejneru', 'Zachovalý, čistý, bez rzi'.
-Přiložené snímky: 1) celá fotka, 2) detailně přiostřená horní část vrat, 3) svislý pravý prolis, 4) pravý horní roh vrat, 5) oblast štítku SK/OB.
+   - Typ, barva rámu, barva stěn a dispozice (okna/dveře). Příklad: 'Obytný, Zelený rám, Bílé stěny, 2x okno' nebo 'Lodní modrý rám i stěny'.
+7. STAV KONTEJNERU ('condition' — POVINNÉ, CCA 4 SLOVA: KONKRÉTNÍ VADY A PATRO!):
+   - PEČLIVĚ PROHLÉDNI CELOU PRVNÍ FOTOGRAFII: zkontroluj rez na horním a bočním rámu, rohových kostkách, pantech, zamykacích tyčích, spodním nosníku, odřený/vybledlý lak, promáčkliny, odlepené samolepky a plevel/nepořádek.
+   - URČI PATRO / ULOŽENÍ:
+     • Pokud přímo NA TOMTO kontejneru leží nahoře jiný kontejner -> napiš 'spodní patro' (např. 'Rezavý rám, spodní patro').
+     • Pokud tento kontejner stojí nahoře na jiném kontejneru (nebo vysoko proti obloze) -> napiš 'horní patro' (např. 'Koroze dveří, horní patro').
+     • Pokud stojí samostatně na zemi -> napiš 'přízemí' (např. 'Promáčklé dveře, přízemí' nebo 'Nový, bez vad, přízemí').
+   - ZÁKAZ LHANÍ: NIKDY nepiš 'čistý' ani 'bez rzi', pokud je na rámu, pantech, rozích nebo stěnách vidět jakákoliv rez, špína, vybledlý lak, ruční popisky nebo stržené nálepky!
+Přiložené snímky: 1) celá fotka (hlavní pro hodnocení stavu, koroze a patra), 2) detail horní pravé části vrat s kódem vlastníka a číslem, 3) horní pruh vrat, 4) svislý pravý prolis, 5) pravý horní roh, 6) oblast štítku SK/OB.
 Vrať STRIKTNĚ POUZE JEDEN JSON objekt (ne pole) s klíči: 'designation', 'type', 'color', 'description', 'condition', 'spz', 'rawExtractedText'.`;
                     const parts = [
                         { text: prompt },
                         { inlineData: { mimeType: mainMime, data: base64Main } }
                     ];
-                    if (base64FirstRow) {
-                        parts.push({ inlineData: { mimeType: 'image/jpeg', data: base64FirstRow } });
-                    }
-                    if (base64VerticalCol) {
-                        parts.push({ inlineData: { mimeType: 'image/jpeg', data: base64VerticalCol } });
-                    }
-                    if (base64Corner) {
-                        parts.push({ inlineData: { mimeType: 'image/jpeg', data: base64Corner } });
-                    }
-                    if (base64Sticker) {
-                        parts.push({ inlineData: { mimeType: 'image/jpeg', data: base64Sticker } });
-                    }
+                    if (base64TopRightHeader) parts.push({ inlineData: { mimeType: 'image/jpeg', data: base64TopRightHeader } });
+                    if (base64FirstRow) parts.push({ inlineData: { mimeType: 'image/jpeg', data: base64FirstRow } });
+                    if (base64VerticalCol) parts.push({ inlineData: { mimeType: 'image/jpeg', data: base64VerticalCol } });
+                    if (base64Corner) parts.push({ inlineData: { mimeType: 'image/jpeg', data: base64Corner } });
+                    if (base64Sticker) parts.push({ inlineData: { mimeType: 'image/jpeg', data: base64Sticker } });
+
                     const models = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-2.5-pro', 'gemini-flash-latest'];
                     for (const model of models) {
                         try {
@@ -22413,13 +22702,14 @@ Vrať STRIKTNĚ POUZE JEDEN JSON objekt (ne pole) s klíči: 'designation', 'typ
                                     const parsedRaw = JSON.parse(clean);
                                     const json = Array.isArray(parsedRaw) ? parsedRaw[0] : parsedRaw;
                                     if (json && typeof json === 'object') {
-                                        const fromRaw = window.CONTAINER_OCR_METHODOLOGY.extractFromMultiLineOcrText(json.rawExtractedText || '', fileHintName);
+                                        const rawTxt = String(json.rawExtractedText || '');
+                                        const fromRaw = window.CONTAINER_OCR_METHODOLOGY.extractFromMultiLineOcrText(rawTxt, fileHintName);
                                         const rawDes = json.designation || json.Designation || json.code || json.oznaceni || fromRaw;
-                                        let normDes = window.normalizeContainerDesignationJs(rawDes, fileHintName);
+                                        let normDes = window.normalizeContainerDesignationJs(rawDes, fileHintName, rawTxt);
                                         if (fromRaw && window.CONTAINER_OCR_METHODOLOGY.scoreDesignationCandidate(fromRaw) > window.CONTAINER_OCR_METHODOLOGY.scoreDesignationCandidate(normDes)) {
                                             normDes = fromRaw;
                                         }
-                                        const detectedIsoType = window.CONTAINER_OCR_METHODOLOGY.detectIsoTypeFromOcrText(json.rawExtractedText || '');
+                                        const detectedIsoType = window.CONTAINER_OCR_METHODOLOGY.detectIsoTypeFromOcrText(rawTxt);
                                         const rawType = json.type || json.Type || json.containerType || detectedIsoType || "Lodní 20' DV";
                                         const rawColor = json.color || json.Color || json.barva || '';
                                         const rawDesc = json.description || json.Description || json.popis || '';
@@ -22429,13 +22719,13 @@ Vrať STRIKTNĚ POUZE JEDEN JSON objekt (ne pole) s klíči: 'designation', 'typ
                                         json.color = window.enforceOvlContainerColorJs(normDes, rawColor);
                                         json.description = window.formatShortContainerDescJs(json.color, rawType, rawDesc, normDes);
                                         json.condition = window.formatContainerConditionJs(rawCond);
+                                        json.aiStatus = 'ok';
+                                        json.aiMessage = '';
+                                        aiStatus = 'ok';
+                                        aiMessage = '';
                                         aiJson = json;
                                         window.__LAST_GEMINI_AI_ERROR__ = '';
                                         if (normDes && !normDes.startsWith('XXX')) {
-                                            if (!json.condition) {
-                                                const visFallback = await analyzePhotoCanvasClientSide(mainSrc, fileHintName);
-                                                json.condition = visFallback.condition || 'Zachovalý, čistý povrch';
-                                            }
                                             return json;
                                         }
                                         break;
@@ -22444,31 +22734,46 @@ Vrať STRIKTNĚ POUZE JEDEN JSON objekt (ne pole) s klíči: 'designation', 'typ
                             } else {
                                 const errText = await r.text().catch(() => '');
                                 window.__LAST_GEMINI_AI_ERROR__ = `HTTP ${r.status}`;
+                                aiStatus = 'error';
+                                aiMessage = (r.status === 400 || r.status === 401 || r.status === 403)
+                                    ? `Neplatný Gemini API klíč (HTTP ${r.status}) — stav doplňte ručně`
+                                    : `Chyba AI (HTTP ${r.status}) — stav doplňte ručně`;
                                 console.warn(`[Gemini Vision ${model}] HTTP ${r.status}:`, errText.slice(0, 260));
-                                if (r.status === 401 || r.status === 403) {
-                                    break; // API key invalid/unauthorized — skip remaining models immediately
+                                if (r.status === 400 || r.status === 401 || r.status === 403) {
+                                    break;
                                 }
                             }
                         } catch (err) {
+                            aiStatus = 'error';
+                            aiMessage = 'AI nedostupná (chyba sítě/časový limit) — stav doplňte ručně';
                             console.warn(`[Gemini Vision ${model}] error:`, err?.message || err);
                         }
                     }
                 } catch (e) {
+                    aiStatus = 'error';
+                    aiMessage = 'Chyba AI analýzy — stav doplňte ručně';
                     console.warn('[Gemini Vision] setup error:', e?.message || e);
                 }
             }
 
-            // 3. Browser-side Local OCR fallback / verification (Tesseract.js on full image + sharpened crops)
-            const localOcrRes = await runBrowserLocalOcrOnContainerCrops(mainAiJpeg || dataUrl, firstRowDoorDataUrl, verticalColDataUrl, cornerDataUrl, stickerDataUrl, fileHintName);
+            // 3. Browser-side Local OCR fallback / verification (Tesseract.js on tight header + full image + crops)
+            const localOcrRes = await runBrowserLocalOcrOnContainerCrops(
+                mainAiJpeg || dataUrl,
+                firstRowDoorDataUrl,
+                topRightHeaderDataUrl,
+                verticalColDataUrl,
+                cornerDataUrl,
+                stickerDataUrl,
+                fileHintName
+            );
             const localOcrDes = localOcrRes?.designation || '';
             const localIsoType = localOcrRes?.detectedType || '';
+            const localRawText = localOcrRes?.rawText || '';
             const canvasInfo = await analyzePhotoCanvasClientSide(mainAiJpeg || dataUrl, fileHintName);
             const baseInfo = aiJson ? { ...canvasInfo, ...aiJson } : canvasInfo;
-            if (!baseInfo.condition) {
-                baseInfo.condition = canvasInfo.condition || 'Zachovalý, čistý povrch';
-            }
+
             if (localOcrDes && !localOcrDes.startsWith('XXX')) {
-                const normLocal = window.normalizeContainerDesignationJs(localOcrDes, fileHintName);
+                const normLocal = window.normalizeContainerDesignationJs(localOcrDes, fileHintName, localRawText);
                 if (!baseInfo.designation || window.CONTAINER_OCR_METHODOLOGY.scoreDesignationCandidate(normLocal) >= window.CONTAINER_OCR_METHODOLOGY.scoreDesignationCandidate(baseInfo.designation)) {
                     baseInfo.designation = normLocal;
                 }
@@ -22482,7 +22787,16 @@ Vrať STRIKTNĚ POUZE JEDEN JSON objekt (ne pole) s klíči: 'designation', 'typ
             }
             baseInfo.color = window.enforceOvlContainerColorJs(baseInfo.designation, baseInfo.color || canvasInfo.color || 'Modrý');
             baseInfo.description = window.formatShortContainerDescJs(baseInfo.color, baseInfo.type || "Lodní 20' DV", baseInfo.description || '', baseInfo.designation);
-            baseInfo.condition = window.formatContainerConditionJs(baseInfo.condition || baseInfo.stav || canvasInfo.condition || '');
+            // CRITICAL: NEVER fabricate condition from pixels when AI failed or is unavailable!
+            if (aiStatus === 'ok' && aiJson && aiJson.condition) {
+                baseInfo.condition = window.formatContainerConditionJs(aiJson.condition);
+                baseInfo.aiStatus = 'ok';
+                baseInfo.aiMessage = '';
+            } else {
+                baseInfo.condition = '';
+                baseInfo.aiStatus = aiStatus;
+                baseInfo.aiMessage = aiMessage;
+            }
             return baseInfo;
         }
 
@@ -25309,7 +25623,7 @@ function buildShareTextSummary(type, id) {
     </script>
 
     <!-- ============================================================================ -->
-    <!-- MOBILNÍ APLIKACE PRO iPHONE — VÝHRADNĚ PRO ŘIDIČE (SEKCE PŘEPRAVA v499)      -->
+    <!-- MOBILNÍ APLIKACE PRO iPHONE — VÝHRADNĚ PRO ŘIDIČE (SEKCE PŘEPRAVA v500)      -->
     <!-- Zkrácená verze Přepravy: ostatní agendy jsou na iPhonu kompletně skryté.     -->
     <!-- ============================================================================ -->
     <style id="iphoneAppStyles">
@@ -25595,7 +25909,7 @@ function buildShareTextSummary(type, id) {
                     <span class="material-icons text-[#38BDF8] text-xl">speed</span>
                     <div>
                         <div class="font-black text-sm leading-tight text-white">Aktualizace</div>
-                        <div id="iosModalVersionBadge" class="text-[11px] text-[#94A3B8] font-bold">Přeprava • v 499</div>
+                        <div id="iosModalVersionBadge" class="text-[11px] text-[#94A3B8] font-bold">Přeprava • v 500</div>
                     </div>
                 </div>
                 <button type="button" onclick="closeIphoneInstallModal()" class="px-3 py-1.5 rounded-lg bg-[#334155] hover:bg-[#475569] text-white text-xs font-extrabold transition" title="Zavřít">
@@ -25637,7 +25951,7 @@ function buildShareTextSummary(type, id) {
 
                 <!-- Skrytý progress bar element pro zpětnou kompatibilitu -->
                 <div id="iosGhUpdateProgressBar" class="hidden"></div>
-                <div id="iosGhRemoteVerBadge" class="hidden">v 499</div>
+                <div id="iosGhRemoteVerBadge" class="hidden">v 500</div>
 
                 <!-- Stavový text pod tachometrem -->
                 <p id="iosGhUpdateStatusText" class="text-xs font-bold text-[#CBD5E1] min-h-[32px] flex items-center justify-center px-2">
@@ -26007,7 +26321,7 @@ function buildShareTextSummary(type, id) {
         };
 
         window.shareAndroidInstallWhatsApp = function() {
-            const ver = window.CURRENT_SW_VERSION_NAME || '499';
+            const ver = window.CURRENT_SW_VERSION_NAME || '500';
             const url = 'https://kont-premysl-sliva.github.io/Home_1/iphone/iphone.html?android=1&install=1';
             const txt = `Kontejnery Ostrava — Rychlá instalace mobilní aplikace pro Android přes prohlížeč Chrome bez APK (v ${ver}): ${url}`;
             window.open(`https://wa.me/?text=${encodeURIComponent(txt)}`, '_blank');
