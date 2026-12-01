@@ -1,21 +1,21 @@
 {
   "platform": "IPHONE_VERZE",
   "folder": "iphone/",
-  "currentVersion": 499,
-  "versionBadge": "v 499",
+  "currentVersion": 500,
+  "versionBadge": "v 500",
   "releaseDate": "1.12.2026",
   "maxKeptVersions": 3,
-  "keptVersions": ["v499","v498","v497"],
+  "keptVersions": ["v500","v499","v498"],
   "files": [
     "iphone/iphone.html",
+    "iphone/Kontejnery_iPhone_v500.html",
     "iphone/Kontejnery_iPhone_v499.html",
     "iphone/Kontejnery_iPhone_v498.html",
-    "iphone/Kontejnery_iPhone_v497.html",
+    "iphone/Kontejnery_Preprava_iPhone_v500.ipa",
     "iphone/Kontejnery_Preprava_iPhone_v499.ipa",
     "iphone/Kontejnery_Preprava_iPhone_v498.ipa",
-    "iphone/Kontejnery_Preprava_iPhone_v497.ipa",
+    "iphone/Kontejnery_iPhone_v500.mobileconfig",
     "iphone/Kontejnery_iPhone_v499.mobileconfig",
-    "iphone/Kontejnery_iPhone_v498.mobileconfig",
-    "iphone/Kontejnery_iPhone_v497.mobileconfig"
+    "iphone/Kontejnery_iPhone_v498.mobileconfig"
   ]
 }
