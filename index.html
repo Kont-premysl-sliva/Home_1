@@ -533,7 +533,7 @@
             <!-- Verze aplikace a datum -->
             <div class="inline-flex items-center gap-1.5 bg-sky-950/80 border border-sky-400/40 text-sky-200 px-3 py-1 rounded-full text-xs font-black shadow-inner mb-4">
                 <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-                <span id="loginVersionDisplay">v 496 • 30.11.2026</span>
+                <span id="loginVersionDisplay">v 497 • 1.12.2026</span>
             </div>
 
             <!-- Přepínač PC vs Řidič -->
@@ -921,7 +921,7 @@
                 <span>KONTEJNERY OSTRAVA - POHODA</span>
                 <span class="hidden" id="pohodaWindowTitleAgenda"></span>
                 <button type="button" onclick="window.handleHeaderUpdateClick()" class="cursor-pointer bg-[#0A2E6E] hover:bg-blue-900 text-white text-[10px] font-extrabold px-2 py-0.5 rounded shadow-sm border border-sky-300/50 flex items-center gap-1" title="Verze aplikace • Kliknutím zkontrolujete nebo ručně potvrdíte novou aktualizaci">
-                    <span id="headerVersionBadge">v 496 • 30.11.2026</span>
+                    <span id="headerVersionBadge">v 497 • 1.12.2026</span>
                     <span id="ghUpdateBadge" class="hidden bg-[#CC0000] text-yellow-200 text-[10px] px-1.5 py-0.5 rounded font-black animate-pulse flex items-center gap-0.5"><span class="material-icons text-[11px]">system_update_alt</span><span>NOVÁ</span></span>
                 </button>
             </h1>
@@ -3449,10 +3449,10 @@
 
     <script>
     (function() {
-        const CURRENT_SW_VERSION = 496;
+        const CURRENT_SW_VERSION = 497;
         const CURRENT_SW_VERSION_NAME = CURRENT_SW_VERSION;
-        const CURRENT_SW_RELEASE_DATE = "30.11.2026";
-        const CURRENT_SW_RELEASE_DATE_SPACED = "30. 11. 2026";
+        const CURRENT_SW_RELEASE_DATE = "1.12.2026";
+        const CURRENT_SW_RELEASE_DATE_SPACED = "1. 12. 2026";
         window.CURRENT_SW_VERSION = CURRENT_SW_VERSION;
         window.CURRENT_SW_VERSION_NAME = CURRENT_SW_VERSION_NAME;
         window.CURRENT_SW_RELEASE_DATE = CURRENT_SW_RELEASE_DATE;
@@ -16031,6 +16031,14 @@ ${itemsXml}
                 finalVal = window.formatContainerDesignationWithHyphen(finalVal) || finalVal;
             }
             activeWebInventoryItems[idx][field] = finalVal;
+            if (field === 'designation' && window.isOvlContainerDesignationJs && window.isOvlContainerDesignationJs(finalVal)) {
+                const it = activeWebInventoryItems[idx];
+                const ovlColor = window.enforceOvlContainerColorJs(finalVal, it.color || it.description || '');
+                it.color = ovlColor;
+                if (window.formatShortContainerDescJs) {
+                    it.description = window.formatShortContainerDescJs(ovlColor, it.type || "Lodní 20' DV", it.description || '', finalVal);
+                }
+            }
             if (activeWebInventoryId || activeWebInventoryItems.length > 0) {
                 saveCurrentWebInventory(true);
             }
@@ -21360,7 +21368,10 @@ window.renderPrepravaGoogleCalendarView = function(grid, list, bar, depoMatchedT
                 let adjusted = cleanedRaw;
                 if (window.isOvlContainerDesignationJs(designation)) {
                     const ovlWord = enforcedColor.toLowerCase() === 'zelený' ? 'zelený' : 'antracit';
-                    adjusted = adjusted.replace(/\b(modr[ýáé]|šed[ýáé]|sed[ýáé]|čern[ýáé]|cern[ýáé]|červen[ýáé]|cerven[ýáé]|bíl[ýáé]|bil[ýáé]|žlut[ýáé]|zlut[ýáé]|hněd[ýáé]|hned[ýáé])\b/gi, ovlWord);
+                    adjusted = adjusted.replace(
+                        /(^|[\s,;(])(modr[ýáéí]?|šed[ýáéí]?|sed[ýáéí]?|čern[ýáéí]?|cern[ýáéí]?|červen[ýáéí]?|cerven[ýáéí]?|bíl[ýáéí]?|bil[ýáéí]?|žlut[ýáéí]?|zlut[ýáéí]?|hněd[ýáéí]?|hned[ýáéí]?|oranžov[ýáéí]?|oranzov[ýáéí]?|vínov[ýáéí]?|vinov[ýáéí]?|béžov[ýáéí]?|bezov[ýáéí]?)(?=$|[\s,;.)])/gi,
+                        `$1${ovlWord}`
+                    );
                     if (!/zelen|antracit/i.test(adjusted)) {
                         adjusted = `${adjusted}, ${ovlWord}`;
                     }
@@ -21374,10 +21385,10 @@ window.renderPrepravaGoogleCalendarView = function(grid, list, bar, depoMatchedT
             const cLow = enforcedColor.toLowerCase();
             if (combined.includes('OB ') || combined.startsWith('OB') || combined.includes('OBYT')) return `Obytný, ${cLow} rám i stěny`;
             if (combined.includes('SK ') || combined.startsWith('SK') || combined.includes('SKLAD')) return `Skladový, ${cLow} rám i stěny`;
-            if (combined.includes('40') && combined.includes('HC')) return `Lodní 40 HC, ${cLow} rám i stěny`;
-            if (combined.includes('40')) return `Lodní 40 DV, ${cLow} rám i stěny`;
+            if ((combined.includes('40') && combined.includes('HC')) || combined.includes('45G1') || combined.includes('45R1')) return `Lodní 40 HC, ${cLow} rám i stěny`;
+            if (combined.includes('40') || combined.includes('42G1')) return `Lodní 40 DV, ${cLow} rám i stěny`;
             if (combined.includes('TV')) return `Lodní 20 TV, ${cLow} rám i stěny`;
-            if (combined.includes('20') && combined.includes('HC')) return `Lodní 20 HC, ${cLow} rám i stěny`;
+            if ((combined.includes('20') && combined.includes('HC')) || combined.includes('25G1')) return `Lodní 20 HC, ${cLow} rám i stěny`;
             return `Lodní ${cLow} rám i stěny`;
         };
 
@@ -21556,6 +21567,117 @@ window.renderPrepravaGoogleCalendarView = function(grid, list, bar, depoMatchedT
                 }
                 return '';
             },
+            computeIso6346CheckDigit: (prefix4, digits6) => {
+                const p = String(prefix4 || '').toUpperCase().replace(/[^A-Z]/g, '');
+                const d = String(digits6 || '').replace(/\D/g, '');
+                if (p.length !== 4 || d.length !== 6) return -1;
+                const letterVal = {
+                    A: 10, B: 12, C: 13, D: 14, E: 15, F: 16, G: 17, H: 18, I: 19, J: 20,
+                    K: 21, L: 23, M: 24, N: 25, O: 26, P: 27, Q: 28, R: 29, S: 30, T: 31,
+                    U: 32, V: 34, W: 35, X: 36, Y: 37, Z: 38
+                };
+                let sum = 0;
+                for (let i = 0; i < 4; i++) {
+                    const v = letterVal[p[i]];
+                    if (v === undefined) return -1;
+                    sum += v * (1 << i);
+                }
+                for (let i = 0; i < 6; i++) {
+                    sum += Number(d[i]) * (1 << (i + 4));
+                }
+                const rem = sum % 11;
+                return rem === 10 ? 0 : rem;
+            },
+            validateAndRepairIso6346: (prefix, num6, check) => {
+                let p = window.CONTAINER_OCR_METHODOLOGY.normalizeLetters(prefix);
+                let d = window.CONTAINER_OCR_METHODOLOGY.normalizeDigits(num6).replace(/\D/g, '');
+                const chk = window.CONTAINER_OCR_METHODOLOGY.normalizeDigits(check).replace(/\D/g, '');
+                if (d.length !== 6) return `${p} ${d}${chk ? '-' + chk : ''}`.trim();
+                const chkNum = chk.length === 1 ? Number(chk) : -1;
+
+                // Repair common 4th-letter OCR confusions on 4-letter ISO prefixes (e.g. OVLO/OVLV/OVLI/OVL0 -> OVLU)
+                if (p.length === 4 && !/[UJZ]$/.test(p) && /[OVLI0]/.test(p[3])) {
+                    const candP = p.slice(0, 3) + 'U';
+                    if (chkNum >= 0 && window.CONTAINER_OCR_METHODOLOGY.computeIso6346CheckDigit(candP, d) === chkNum) {
+                        return `${candP} ${d}-${chk}`;
+                    }
+                    p = candP;
+                }
+                // Repair OVL (3 letters where U was clipped by locking rod) -> OVLU ONLY when check digit matches mathematically
+                if (p === 'OVL' && chkNum >= 0 && window.CONTAINER_OCR_METHODOLOGY.computeIso6346CheckDigit('OVLU', d) === chkNum) {
+                    return `OVLU ${d}-${chk}`;
+                }
+                if (p.length === 4 && /[UJZ]$/.test(p) && chkNum >= 0) {
+                    if (window.CONTAINER_OCR_METHODOLOGY.computeIso6346CheckDigit(p, d) === chkNum) {
+                        return `${p} ${d}-${chk}`;
+                    }
+                    // Try single-digit OCR confusion swap (e.g. 241818 -> 241816 when check digit is 2!)
+                    const digitSwaps = {
+                        '8': ['6', '0', '3', '9'],
+                        '6': ['8', '5', '0', '9'],
+                        '0': ['8', '6', '9'],
+                        '3': ['8', '5', '2'],
+                        '5': ['6', '3', '8'],
+                        '1': ['7', '4', '2'],
+                        '7': ['1', '2'],
+                        '4': ['1', '9'],
+                        '9': ['0', '8', '4', '6'],
+                        '2': ['7', '3']
+                    };
+                    for (let i = 0; i < 6; i++) {
+                        const alts = digitSwaps[d[i]] || [];
+                        for (const alt of alts) {
+                            const candD = d.slice(0, i) + alt + d.slice(i + 1);
+                            if (window.CONTAINER_OCR_METHODOLOGY.computeIso6346CheckDigit(p, candD) === chkNum) {
+                                return `${p} ${candD}-${chk}`;
+                            }
+                        }
+                    }
+                    // Try single-letter OCR confusion swap in first 3 letters of prefix (e.g. DVLU/CVLU/QVLU -> OVLU)
+                    const letterSwaps = {
+                        'D': ['O'], 'C': ['O'], 'Q': ['O'], 'G': ['O', 'C'], 'O': ['D', 'C', 'Q'],
+                        'I': ['L', 'T'], 'L': ['I'], 'V': ['U', 'Y', 'W'], 'W': ['V', 'M'], 'M': ['N', 'H'], 'N': ['M', 'H'],
+                        'B': ['R', 'P'], 'R': ['B', 'K'], 'P': ['R', 'F'], 'F': ['E', 'P'], 'E': ['F', 'B']
+                    };
+                    for (let i = 0; i < 3; i++) {
+                        const alts = letterSwaps[p[i]] || [];
+                        for (const alt of alts) {
+                            const candP = p.slice(0, i) + alt + p.slice(i + 1);
+                            if (window.CONTAINER_OCR_METHODOLOGY.computeIso6346CheckDigit(candP, d) === chkNum) {
+                                return `${candP} ${d}-${chk}`;
+                            }
+                        }
+                    }
+                }
+                return chk.length === 1 ? `${p} ${d}-${chk}` : `${p} ${d}`;
+            },
+            scoreDesignationCandidate: (desig) => {
+                const s = String(desig || '').trim();
+                if (!s || /^XXX\b/i.test(s)) return 0;
+                if (/^(?:SK|OB|MA)\s+\d{4,8}$/i.test(s) && !/^(?:SK|OB)\s+0?700$/i.test(s)) return 100;
+                const m4 = s.match(/^([A-Z]{3}[UJZ])\s+(\d{6})-(\d)$/);
+                if (m4) {
+                    const valid = window.CONTAINER_OCR_METHODOLOGY.computeIso6346CheckDigit(m4[1], m4[2]) === Number(m4[3]);
+                    return valid ? 98 : 82;
+                }
+                if (/^[A-Z]{3}[UJZ]\s+\d{6}$/.test(s)) return 74;
+                if (/^[A-Z]{1,2}\s+\d{6}-\d$/.test(s)) {
+                    const p = s.split(' ')[0];
+                    return /[UJZ]$/.test(p) ? 68 : 42;
+                }
+                if (/^[A-Z]{3,4}\s+\d{6}-\d$/.test(s)) return 45;
+                if (/^\d{9}$/.test(s)) return 60;
+                if (/^[A-Z]{3,4}\s+\d{6}$/.test(s)) return 18;
+                return 10;
+            },
+            detectIsoTypeFromOcrText: (rawText) => {
+                const u = String(rawText || '').toUpperCase();
+                if (/\b(?:45G1|45R1|45P1|45U1|45T1|40\s*'?\s*HC|40HC|HIGH\s*CUBE)\b/.test(u)) return "Lodní 40' HC";
+                if (/\b(?:42G1|42R1|42P1|40\s*'?\s*DV|40DV|40\s*'?\s*DC)\b/.test(u)) return "Lodní 40' DV";
+                if (/\b(?:25G1|20\s*'?\s*HC|20HC)\b/.test(u)) return "Lodní 20' HC";
+                if (/\b(?:22G1|22R1|22P1|22U1|20\s*'?\s*DV|20DV|20\s*'?\s*DC)\b/.test(u)) return "Lodní 20' DV";
+                return '';
+            },
             sharpenAndEnhanceCanvas: (ctx, width, height) => {
                 try {
                     const imgData = ctx.getImageData(0, 0, width, height);
@@ -21591,7 +21713,7 @@ window.renderPrepravaGoogleCalendarView = function(grid, list, bar, depoMatchedT
                         data[i + 1] = lut[data[i + 1]];
                         data[i + 2] = lut[data[i + 2]];
                     }
-                    // 3x3 sharpening convolution kernel: [0, -1, 0; -1, 5, -1; 0, -1, 0]
+                    // Gentle 3x3 unsharp-mask blend (prevents ringing halos that turn '6' into '8' on dark anthracite doors)
                     const out = new Uint8ClampedArray(data);
                     const stride = width * 4;
                     for (let y = 1; y < height - 1; y++) {
@@ -21599,11 +21721,12 @@ window.renderPrepravaGoogleCalendarView = function(grid, list, bar, depoMatchedT
                         for (let x = 1; x < width - 1; x++) {
                             const idx = row + x * 4;
                             for (let c = 0; c < 3; c++) {
-                                const val = 5 * data[idx + c]
+                                const sharp = 5 * data[idx + c]
                                     - data[idx - stride + c]
                                     - data[idx + stride + c]
                                     - data[idx - 4 + c]
                                     - data[idx + 4 + c];
+                                const val = (data[idx + c] + sharp) >> 1;
                                 out[idx + c] = val < 0 ? 0 : (val > 255 ? 255 : val);
                             }
                         }
@@ -21622,7 +21745,6 @@ window.renderPrepravaGoogleCalendarView = function(grid, list, bar, depoMatchedT
                 const maPattern = /\bMA\s*[-_./:\s]*([0-9OQoIlZSB]{3,8})\b/i;
 
                 // 1A. Two-line OB / SK / MA on PRONÁJEM plaque (e.g. Line 1: "OB", Line 2: "1101059" -> "OB 1101059")
-                // Checked first so a multi-line plaque with OB above 1101059 is paired vertically before any stray horizontal digits.
                 for (let i = 0; i < allLines.length - 1; i++) {
                     const l1 = allLines[i].trim();
                     const l2 = allLines[i + 1].trim();
@@ -21637,7 +21759,7 @@ window.renderPrepravaGoogleCalendarView = function(grid, list, bar, depoMatchedT
                     }
                 }
 
-                // 1B. Single-line SK / OB / MA (ignoring postal code 700 / 0700 if another 4-8 digit number exists)
+                // 1B. Single-line SK / OB / MA
                 for (const line of allLines) {
                     const skM = line.match(skPattern);
                     if (skM) {
@@ -21662,55 +21784,72 @@ window.renderPrepravaGoogleCalendarView = function(grid, list, bar, depoMatchedT
                     }
                 }
 
-                // Filter out 2nd and lower technical rows (22G1, MAX. GROSS, M. G. W., TARE, NET, PAYLOAD, KGS, LBS)
+                // Filter out 2nd and lower technical rows (22G1, 45G1, MAX. GROSS, M. G. W., TARE, NET, PAYLOAD, KGS, LBS)
                 const lines = allLines
                     .filter(l => !window.CONTAINER_OCR_METHODOLOGY.isTechnicalSpecificationLine(l))
                     .map(l => window.CONTAINER_OCR_METHODOLOGY.stripTechnicalWords(l).trim())
                     .filter(Boolean);
 
-                // First check standard 4-letter ISO ending in U/J/Z on the topmost non-technical line (e.g. OVLU 241816-2, MEDU 311432-9, OVLU 220728-3)
-                for (const line of lines) {
-                    const mStd = line.match(/\b([A-Za-z]{3}[UuJjZz])[\s\-_./]*([0-9OQoIlZSB]{6})[\s\-_./]*\[?([0-9OQoIlZSB])\]?\b/);
+                // Clean vertical door locking-rod OCR artifacts between owner code, 6-digit serial, and boxed check digit
+                // (e.g. "OVLU | 241816 | 2" or "OVLU I 241816 [2]" -> "OVLU 241816 2")
+                const cleanLockingBars = (s) => String(s || '')
+                    .replace(/[\[\]()|{}\/\\:]+/g, ' ')
+                    .replace(/\s+[Il!]\s+/g, ' ')
+                    .replace(/\s+/g, ' ')
+                    .trim();
+
+                const candidates = [];
+                const pushCand = (cand) => {
+                    if (!cand || cand.startsWith('XXX')) return;
+                    candidates.push({ cand, score: window.CONTAINER_OCR_METHODOLOGY.scoreDesignationCandidate(cand) });
+                };
+
+                // Standard 4-letter ISO ending in U/J/Z (or OCR-confused 0/O/V) + 6 digits + optional check digit
+                for (const rawLine of lines) {
+                    const line = cleanLockingBars(rawLine);
+                    const mStd = line.match(/\b([A-Za-z0]{3}[UuJjZz0OoVv])[\s\-_.]+([0-9OQoIlZSB]{6})(?:[\s\-_.]+([0-9OQoIlZSB]))?\b/);
                     if (mStd) {
                         const p1 = window.CONTAINER_OCR_METHODOLOGY.normalizeLetters(mStd[1]);
                         const p2 = window.CONTAINER_OCR_METHODOLOGY.normalizeDigits(mStd[2]);
-                        const p3 = window.CONTAINER_OCR_METHODOLOGY.normalizeDigits(mStd[3]);
-                        if (p1.length === 4 && !window.CONTAINER_OCR_METHODOLOGY.isForbiddenTechnicalPrefix(p1) && /^\d{6}$/.test(p2) && /^\d$/.test(p3)) {
-                            return `${p1} ${p2}-${p3}`;
+                        const p3 = window.CONTAINER_OCR_METHODOLOGY.normalizeDigits(mStd[3] || '');
+                        if (p1.length === 4 && !window.CONTAINER_OCR_METHODOLOGY.isForbiddenTechnicalPrefix(p1) && /^\d{6}$/.test(p2)) {
+                            pushCand(window.CONTAINER_OCR_METHODOLOGY.validateAndRepairIso6346(p1, p2, p3));
                         }
                     }
-                }
-
-                // Next check 3-4 letter ISO on single line
-                for (const line of lines) {
-                    const m = line.match(/\b([A-Za-z]{3,4})[\s\-_./]*([0-9OQoIlZSB]{6})[\s\-_./]*\[?([0-9OQoIlZSB])\]?\b/);
-                    if (m) {
-                        const p1 = window.CONTAINER_OCR_METHODOLOGY.normalizeLetters(m[1]);
-                        const p2 = window.CONTAINER_OCR_METHODOLOGY.normalizeDigits(m[2]);
-                        const p3 = window.CONTAINER_OCR_METHODOLOGY.normalizeDigits(m[3]);
+                    const m34 = line.match(/\b([A-Za-z]{3,4})[\s\-_.]+([0-9OQoIlZSB]{6})[\s\-_.]+([0-9OQoIlZSB])\b/);
+                    if (m34) {
+                        const p1 = window.CONTAINER_OCR_METHODOLOGY.normalizeLetters(m34[1]);
+                        const p2 = window.CONTAINER_OCR_METHODOLOGY.normalizeDigits(m34[2]);
+                        const p3 = window.CONTAINER_OCR_METHODOLOGY.normalizeDigits(m34[3]);
                         if (p1.length >= 3 && p1.length <= 4 && !window.CONTAINER_OCR_METHODOLOGY.isForbiddenTechnicalPrefix(p1) && /^\d{6}$/.test(p2) && /^\d$/.test(p3)) {
-                            return `${p1} ${p2}-${p3}`;
+                            pushCand(window.CONTAINER_OCR_METHODOLOGY.validateAndRepairIso6346(p1, p2, p3));
                         }
                     }
                 }
                 for (let i = 0; i < lines.length - 1; i++) {
-                    const l1 = lines[i].toUpperCase();
-                    const l2 = lines[i + 1];
-                    const pMatch = l1.match(/(?:^|\s|\.)([A-Z]{1,3}[UJZ])\s*$/) || l1.match(/(?:^|\s|\.)([A-Z]{1,4})\s*$/) || l1.match(/\b([A-Z]{2,3}[UJZ])\b/) || l1.match(/\b([A-Z]{3,4})\b/);
-                    const dMatch = l2.match(/^\s*([0-9OQoIlZSB]{6})\s*[-_./ ]?\s*\[?([0-9OQoIlZSB])?\]?\b/) || l2.match(/\b([0-9OQoIlZSB]{6})\s*[-_./ ]?\s*\[?([0-9OQoIlZSB])?\]?\b/);
+                    const l1 = cleanLockingBars(lines[i]).toUpperCase();
+                    const l2 = cleanLockingBars(lines[i + 1]);
+                    const pMatch = l1.match(/(?:^|\s|\.)([A-Z]{3}[UJZ])\s*$/) || l1.match(/\b([A-Z]{3}[UJZ])\b/) || l1.match(/(?:^|\s|\.)([A-Z]{1,3}[UJZ])\s*$/) || l1.match(/\b([A-Z]{3,4})\b/);
+                    const dMatch = l2.match(/^\s*([0-9OQoIlZSB]{6})(?:\s+([0-9OQoIlZSB]))?\b/) || l2.match(/\b([0-9OQoIlZSB]{6})(?:\s+([0-9OQoIlZSB]))?\b/);
                     if (pMatch && dMatch) {
                         const p1 = window.CONTAINER_OCR_METHODOLOGY.normalizeLetters(pMatch[1]);
                         const p2 = window.CONTAINER_OCR_METHODOLOGY.normalizeDigits(dMatch[1]);
                         const p3 = window.CONTAINER_OCR_METHODOLOGY.normalizeDigits(dMatch[2] || '');
                         if (p1 && p1 !== 'SK' && p1 !== 'OB' && p1 !== 'MA' && !window.CONTAINER_OCR_METHODOLOGY.isForbiddenTechnicalPrefix(p1) && /^\d{6}$/.test(p2)) {
-                            return (/^\d$/.test(p3)) ? `${p1} ${p2}-${p3}` : `${p1} ${p2}`;
+                            pushCand(window.CONTAINER_OCR_METHODOLOGY.validateAndRepairIso6346(p1, p2, p3));
                         }
                     }
                 }
-                return window.normalizeContainerDesignationJs(lines.join('\n') || txt, photoHint);
+                const normFallback = window.normalizeContainerDesignationJs(lines.map(cleanLockingBars).join('\n') || txt, photoHint);
+                pushCand(normFallback);
+                if (candidates.length > 0) {
+                    candidates.sort((a, b) => b.score - a.score);
+                    return candidates[0].cand;
+                }
+                return normFallback;
             },
             prepareAllCropsFromDataUrl: async (dataUrl) => {
-                const empty = { firstRow: null, verticalCol: null, corner: null, sticker: null };
+                const empty = { mainAiJpeg: null, firstRow: null, verticalCol: null, corner: null, sticker: null };
                 try {
                     const img = await new Promise((resolve, reject) => {
                         const i = new Image();
@@ -21720,6 +21859,28 @@ window.renderPrepravaGoogleCalendarView = function(grid, list, bar, depoMatchedT
                     });
                     if (img.width < 80 || img.height < 80) return empty;
                     const yieldFrame = () => new Promise(r => setTimeout(r, 0));
+
+                    // Cleanly resized valid JPEG of the full photo (guarantees valid image/jpeg MIME & fast payload for Gemini Vision)
+                    const makeMainJpeg = () => {
+                        const maxSide = 1400;
+                        let outW = img.width, outH = img.height;
+                        if (outW > maxSide || outH > maxSide) {
+                            const down = maxSide / Math.max(outW, outH);
+                            outW = Math.max(1, Math.round(outW * down));
+                            outH = Math.max(1, Math.round(outH * down));
+                        }
+                        const canvas = document.createElement('canvas');
+                        canvas.width = outW;
+                        canvas.height = outH;
+                        const ctx = canvas.getContext('2d');
+                        ctx.imageSmoothingEnabled = true;
+                        ctx.imageSmoothingQuality = 'high';
+                        ctx.drawImage(img, 0, 0, outW, outH);
+                        const url = canvas.toDataURL('image/jpeg', 0.86);
+                        canvas.width = 0; canvas.height = 0;
+                        return url;
+                    };
+
                     const makeCrop = (xFrac, yFrac, wFrac, hFrac, maxW, maxH, targetSide, useHeight = false) => {
                         const cropX = Math.floor(img.width * xFrac);
                         const cropY = Math.floor(img.height * yFrac);
@@ -21746,15 +21907,18 @@ window.renderPrepravaGoogleCalendarView = function(grid, list, bar, depoMatchedT
                         canvas.width = 0; canvas.height = 0;
                         return url;
                     };
-                    const firstRow = makeCrop(0.04, 0.02, 0.94, 0.44, 1200, 900, 1150, false);
+                    const mainAiJpeg = makeMainJpeg();
                     await yieldFrame();
-                    const verticalCol = makeCrop(0.46, 0.08, 0.46, 0.74, 900, 1200, 1150, true);
+                    // Expanded vertical range (0.02..0.64) so upward-tilted container doors (e.g. OVLU 241816 [2]) are never clipped
+                    const firstRow = makeCrop(0.03, 0.02, 0.94, 0.62, 1200, 950, 1150, false);
                     await yieldFrame();
-                    const startXFrac = (img.width <= img.height * 1.15) ? 0.04 : 0.18;
-                    const corner = makeCrop(startXFrac, 0, 1 - startXFrac, 0.65, 1150, 1100, 1100, false);
+                    const verticalCol = makeCrop(0.44, 0.08, 0.50, 0.76, 900, 1200, 1150, true);
+                    await yieldFrame();
+                    const startXFrac = (img.width <= img.height * 1.15) ? 0.04 : 0.16;
+                    const corner = makeCrop(startXFrac, 0, 1 - startXFrac, 0.72, 1150, 1100, 1100, false);
                     await yieldFrame();
                     const sticker = makeCrop(0.12, 0.08, 0.76, 0.65, 1050, 1050, 1000, false);
-                    return { firstRow, verticalCol, corner, sticker };
+                    return { mainAiJpeg, firstRow, verticalCol, corner, sticker };
                 } catch (e) {
                     return empty;
                 }
@@ -21844,34 +22008,36 @@ window.renderPrepravaGoogleCalendarView = function(grid, list, bar, depoMatchedT
                 return collapsedVert;
             }
 
-            const unboxedIsoInput = sanitizedIsoInput.replace(/[\[\]()|{}]\s*([0-9OQoIlZSB])\s*[\[\]()|{}]/g, ' $1');
+            const unboxedIsoInput = sanitizedIsoInput
+                .replace(/[\[\]()|{}]\s*([0-9OQoIlZSB])\s*[\[\]()|{}]/g, ' $1')
+                .replace(/[\[\]()|{}\/\\:]+/g, ' ')
+                .replace(/\s+[Il!]\s+/g, ' ');
 
             // PRIORITY 2A-1: Standard 4-letter ISO 6346 owner code ending in U, J, or Z (e.g. OVLU 241816-2, MEDU 311432-9, CARU 002238-0)
-            const stdIsoMatches = [...unboxedIsoInput.matchAll(/\b([A-Za-z]{3}[UuJjZz])[\s\-_./]*([0-9OQoIlZSB]{6})[\s\-_./]*\[?([0-9OQoIlZSB])\]?\b/g)];
+            const stdIsoMatches = [...unboxedIsoInput.matchAll(/\b([A-Za-z0]{3}[UuJjZz0OoVv])[\s\-_.]*([0-9OQoIlZSB]{6})[\s\-_.]*([0-9OQoIlZSB])\b/g)];
             for (const m of stdIsoMatches) {
                 const prefix = window.CONTAINER_OCR_METHODOLOGY.normalizeLetters(m[1]);
                 const num6 = window.CONTAINER_OCR_METHODOLOGY.normalizeDigits(m[2]);
                 const check = window.CONTAINER_OCR_METHODOLOGY.normalizeDigits(m[3]);
                 if (prefix.length === 4 && !window.CONTAINER_OCR_METHODOLOGY.isForbiddenTechnicalPrefix(prefix) && /^\d{6}$/.test(num6) && /^\d$/.test(check)) {
-                    return `${prefix} ${num6}-${check}`;
+                    return window.CONTAINER_OCR_METHODOLOGY.validateAndRepairIso6346(prefix, num6, check);
                 }
             }
 
-            // PRIORITY 2A-2: Full ISO 6346 prefix (3 or 4 letters + 6 digits + check digit, single-line or multi-line,
-            // with hyphen or space: e.g. CARU 002238-0, CARU 002266 7 -> CARU 002266-7, DSFU 237856 7 -> DSFU 237856-7)
-            const fullIsoMatches = [...unboxedIsoInput.matchAll(/\b([A-Za-z]{3,4})[\s\-_./]*([0-9OQoIlZSB]{6})[\s\-_./]*\[?([0-9OQoIlZSB])\]?\b/g)];
+            // PRIORITY 2A-2: Full ISO 6346 prefix (3 or 4 letters + 6 digits + check digit)
+            const fullIsoMatches = [...unboxedIsoInput.matchAll(/\b([A-Za-z]{3,4})[\s\-_.]*([0-9OQoIlZSB]{6})[\s\-_.]*([0-9OQoIlZSB])\b/g)];
             for (const m of fullIsoMatches) {
                 const prefix = window.CONTAINER_OCR_METHODOLOGY.normalizeLetters(m[1]);
                 const num6 = window.CONTAINER_OCR_METHODOLOGY.normalizeDigits(m[2]);
                 const check = window.CONTAINER_OCR_METHODOLOGY.normalizeDigits(m[3]);
                 if (prefix.length >= 3 && prefix.length <= 4 && !window.CONTAINER_OCR_METHODOLOGY.isForbiddenTechnicalPrefix(prefix) && /^\d{6}$/.test(num6) && /^\d$/.test(check)) {
-                    return `${prefix} ${num6}-${check}`;
+                    return window.CONTAINER_OCR_METHODOLOGY.validateAndRepairIso6346(prefix, num6, check);
                 }
             }
 
             // PRIORITY 2B: Partially covered prefix by sticker (1 or 2 visible letters + 6 digits + check digit).
             // Strict rule: Never reconstruct hidden prefix letters! Show only visible letters.
-            const partialIsoMatches = [...unboxedIsoInput.matchAll(/\b([A-Za-z]{1,2})[\s\-_./]*([0-9OQoIlZSB]{6})[\s\-_./]*\[?([0-9OQoIlZSB])\]?\b/g)];
+            const partialIsoMatches = [...unboxedIsoInput.matchAll(/\b([A-Za-z]{1,2})[\s\-_.]*([0-9OQoIlZSB]{6})[\s\-_.]*([0-9OQoIlZSB])\b/g)];
             for (const m of partialIsoMatches) {
                 const prefix = window.CONTAINER_OCR_METHODOLOGY.normalizeLetters(m[1]);
                 const num6 = window.CONTAINER_OCR_METHODOLOGY.normalizeDigits(m[2]);
@@ -21882,16 +22048,25 @@ window.renderPrepravaGoogleCalendarView = function(grid, list, bar, depoMatchedT
             }
 
             // PRIORITY 2C: 1-4 letters + 7 contiguous digits (e.g. CARU 0022380 -> CARU 002238-0)
-            const contiguous7Matches = [...unboxedIsoInput.matchAll(/\b([A-Za-z]{1,4})[\s\-_./]*(\d{6})(\d)\b/g)];
+            const contiguous7Matches = [...unboxedIsoInput.matchAll(/\b([A-Za-z]{1,4})[\s\-_.]*(\d{6})(\d)\b/g)];
             for (const m of contiguous7Matches) {
                 const prefix = window.CONTAINER_OCR_METHODOLOGY.normalizeLetters(m[1]);
                 if (prefix && prefix !== 'SK' && prefix !== 'OB' && prefix !== 'MA' && !window.CONTAINER_OCR_METHODOLOGY.isForbiddenTechnicalPrefix(prefix)) {
-                    return `${prefix} ${m[2]}-${m[3]}`;
+                    return prefix.length >= 3
+                        ? window.CONTAINER_OCR_METHODOLOGY.validateAndRepairIso6346(prefix, m[2], m[3])
+                        : `${prefix} ${m[2]}-${m[3]}`;
                 }
             }
 
-            // PRIORITY 2D: 1-4 letters + 6 digits
-            const isoMatch6Matches = [...unboxedIsoInput.matchAll(/\b([A-Za-z]{1,4})[\s\-_./]*(\d{6})\b/g)];
+            // PRIORITY 2D: Prefer 4-letter ISO owner code ending in U/J/Z + 6 digits before generic 1-4 letters + 6 digits
+            const stdIso6Matches = [...unboxedIsoInput.matchAll(/\b([A-Za-z]{3}[UuJjZz])[\s\-_.]*(\d{6})\b/g)];
+            for (const m of stdIso6Matches) {
+                const prefix = window.CONTAINER_OCR_METHODOLOGY.normalizeLetters(m[1]);
+                if (prefix.length === 4 && !window.CONTAINER_OCR_METHODOLOGY.isForbiddenTechnicalPrefix(prefix)) {
+                    return `${prefix} ${m[2]}`;
+                }
+            }
+            const isoMatch6Matches = [...unboxedIsoInput.matchAll(/\b([A-Za-z]{1,4})[\s\-_.]*(\d{6})\b/g)];
             for (const m of isoMatch6Matches) {
                 const prefix = window.CONTAINER_OCR_METHODOLOGY.normalizeLetters(m[1]);
                 if (prefix && prefix !== 'SK' && prefix !== 'OB' && prefix !== 'MA' && !window.CONTAINER_OCR_METHODOLOGY.isForbiddenTechnicalPrefix(prefix)) {
@@ -21921,7 +22096,7 @@ window.renderPrepravaGoogleCalendarView = function(grid, list, bar, depoMatchedT
         };
 
         async function analyzePhotoCanvasClientSide(dataUrl, fileHintName = '') {
-            const info = { designation: '', type: "Lodní 20' DV", color: 'Modrý', description: '', spz: '' };
+            const info = { designation: '', type: "Lodní 20' DV", color: 'Modrý', description: '', condition: '', spz: '' };
             if (fileHintName) {
                 const baseName = String(fileHintName).replace(/\.[^.]+$/, '');
                 const normalizedFromHint = window.normalizeContainerDesignationJs(baseName, fileHintName);
@@ -21942,16 +22117,17 @@ window.renderPrepravaGoogleCalendarView = function(grid, list, bar, depoMatchedT
                 const w = 120, h = 120;
                 canvas.width = w;
                 canvas.height = h;
-                const ctx = canvas.getContext('2d');
+                const ctx = canvas.getContext('2d', { willReadFrequently: true });
                 ctx.drawImage(img, 0, 0, w, h);
-                const imgData = ctx.getImageData(Math.floor(w * 0.2), Math.floor(h * 0.2), Math.floor(w * 0.6), Math.floor(h * 0.6)).data;
-                const buckets = { 'Bílý': 0, 'Žlutý': 0, 'Modrý': 0, 'Zelený': 0, 'Červený': 0, 'Černý': 0, 'Šedý': 0 };
-                for (let p = 0; p < imgData.length; p += 16) {
-                    const r = imgData[p] / 255, g = imgData[p + 1] / 255, b = imgData[p + 2] / 255;
+
+                // Analyze sky ratio in top strip (to detect containers stacked high / photographed from below)
+                const topData = ctx.getImageData(0, 0, w, Math.floor(h * 0.28)).data;
+                let topSkyPx = 0, topTotalPx = 0;
+                for (let p = 0; p < topData.length; p += 16) {
+                    const r = topData[p] / 255, g = topData[p + 1] / 255, b = topData[p + 2] / 255;
                     const max = Math.max(r, g, b), min = Math.min(r, g, b);
                     const d = max - min;
                     const s = max === 0 ? 0 : d / max;
-                    const v = max;
                     let hue = 0;
                     if (d !== 0) {
                         if (max === r) hue = ((g - b) / d) % 6;
@@ -21960,14 +22136,46 @@ window.renderPrepravaGoogleCalendarView = function(grid, list, bar, depoMatchedT
                         hue = Math.round(hue * 60);
                         if (hue < 0) hue += 360;
                     }
-                    if (v < 0.20 && s < 0.35) {
+                    topTotalPx++;
+                    if ((hue >= 185 && hue <= 245 && s >= 0.18 && max >= 0.48) || (s < 0.12 && max > 0.80)) {
+                        topSkyPx++;
+                    }
+                }
+
+                // Analyze container body (middle-lower region avoids sky)
+                const imgData = ctx.getImageData(Math.floor(w * 0.16), Math.floor(h * 0.25), Math.floor(w * 0.68), Math.floor(h * 0.60)).data;
+                const buckets = { 'Bílý': 0, 'Žlutý': 0, 'Modrý': 0, 'Zelený': 0, 'Červený': 0, 'Černý': 0, 'Antracit': 0, 'Šedý': 0 };
+                let rustPx = 0, bodyPx = 0;
+                for (let p = 0; p < imgData.length; p += 12) {
+                    const r = imgData[p] / 255, g = imgData[p + 1] / 255, b = imgData[p + 2] / 255;
+                    const max = Math.max(r, g, b), min = Math.min(r, g, b);
+                    const d = max - min;
+                    const s = max === 0 ? 0 : d / max;
+                    const v = max;
+                    if (v > 0.96 && s < 0.08) continue; // skip bright sky/glare
+                    let hue = 0;
+                    if (d !== 0) {
+                        if (max === r) hue = ((g - b) / d) % 6;
+                        else if (max === g) hue = (b - r) / d + 2;
+                        else hue = (r - g) / d + 4;
+                        hue = Math.round(hue * 60);
+                        if (hue < 0) hue += 360;
+                    }
+                    bodyPx++;
+                    // Detect rust/brown-orange patches on non-red/yellow surfaces
+                    if (hue >= 10 && hue <= 34 && s >= 0.34 && v >= 0.18 && v <= 0.62) {
+                        rustPx++;
+                    }
+                    if (v < 0.17 && s < 0.30) {
                         buckets['Černý']++;
+                    } else if (s < 0.20 && v >= 0.17 && v <= 0.48) {
+                        buckets['Antracit']++;
                     } else if (s < 0.16) {
                         if (v > 0.72) buckets['Bílý']++;
                         else buckets['Šedý']++;
-                    } else if (hue >= 170 && hue <= 265) {
+                    } else if (hue >= 175 && hue <= 265) {
                         buckets['Modrý']++;
-                    } else if (hue >= 75 && hue < 170) {
+                    } else if (hue >= 75 && hue < 175) {
                         buckets['Zelený']++;
                     } else if (hue >= 22 && hue < 75) {
                         buckets['Žlutý']++;
@@ -21979,7 +22187,7 @@ window.renderPrepravaGoogleCalendarView = function(grid, list, bar, depoMatchedT
                 Object.entries(buckets).forEach(([col, cnt]) => {
                     if (cnt > bestScore) { bestScore = cnt; bestColor = col; }
                 });
-                info.color = bestColor;
+                info.color = window.enforceOvlContainerColorJs(info.designation, bestColor);
                 if (info.designation.startsWith('OB')) {
                     info.type = 'Obytný';
                 } else if (info.designation.startsWith('SK')) {
@@ -21989,7 +22197,19 @@ window.renderPrepravaGoogleCalendarView = function(grid, list, bar, depoMatchedT
                 } else {
                     info.type = "Lodní 20' DV";
                 }
-                info.description = window.formatShortContainerDescJs(info.color, info.type, '');
+                // Visual condition heuristic (4 concise Czech words — used only if Cloud Gemini AI isn't available)
+                const rustRatio = bodyPx > 0 ? (rustPx / bodyPx) : 0;
+                const skyRatio = topTotalPx > 0 ? (topSkyPx / topTotalPx) : 0;
+                const isRedOrYellow = bestColor === 'Červený' || bestColor === 'Žlutý';
+                if (!isRedOrYellow && rustRatio > 0.14) {
+                    info.condition = skyRatio > 0.38 ? 'Rezavý, v horním patře' : 'Rezavý, opotřebený povrch';
+                } else if (!isRedOrYellow && rustRatio > 0.05) {
+                    info.condition = skyRatio > 0.38 ? 'Mírná koroze, horní patro' : 'Mírná koroze, běžný stav';
+                } else {
+                    info.condition = skyRatio > 0.38 ? 'Zachovalý, čistý, horní patro' : 'Zachovalý, čistý, bez rzi';
+                }
+                info.description = window.formatShortContainerDescJs(info.color, info.type, '', info.designation);
+                canvas.width = 0; canvas.height = 0;
             } catch (e) {}
             return info;
         }
@@ -22005,11 +22225,10 @@ window.renderPrepravaGoogleCalendarView = function(grid, list, bar, depoMatchedT
             });
         }
 
-        async function runBrowserLocalOcrOnContainerCrops(dataUrl, firstRowDoorDataUrl, verticalColDataUrl, cornerDataUrl, stickerDataUrl, fileHintName = '') {
+        async function runBrowserLocalOcrOnContainerCrops(mainAiJpeg, firstRowDoorDataUrl, verticalColDataUrl, cornerDataUrl, stickerDataUrl, fileHintName = '') {
             try {
                 const TesseractLib = await ensureBrowserTesseractLoaded();
-                if (!TesseractLib || typeof TesseractLib.recognize !== 'function') return '';
-                const textChunks = [];
+                if (!TesseractLib || typeof TesseractLib.recognize !== 'function') return { designation: '', detectedType: '', rawText: '' };
                 const recognizeCrop = async (cropUrl) => {
                     if (!cropUrl) return '';
                     try {
@@ -22019,36 +22238,57 @@ window.renderPrepravaGoogleCalendarView = function(grid, list, bar, depoMatchedT
                         return '';
                     }
                 };
-                // 1. First read internal sticker crop (Priority 1: SK / OB), 1st-row door band (Priority 2: horizontal ISO), and vertical right column crop (Priority 2: vertical ISO like OVLU 241816-2)
-                const [stickerTxt, firstRowTxt, vertColTxt] = await Promise.all([
-                    recognizeCrop(stickerDataUrl),
+                // 1. Run parallel OCR across full uncropped image, expanded door band, sticker, and vertical column
+                const [fullTxt, firstRowTxt, stickerTxt, vertColTxt] = await Promise.all([
+                    recognizeCrop(mainAiJpeg),
                     recognizeCrop(firstRowDoorDataUrl),
+                    recognizeCrop(stickerDataUrl),
                     recognizeCrop(verticalColDataUrl)
                 ]);
-                if (stickerTxt) textChunks.push(stickerTxt);
-                if (firstRowTxt) textChunks.push(firstRowTxt);
-                if (vertColTxt) textChunks.push(vertColTxt);
+                const chunks = [fullTxt, firstRowTxt, stickerTxt, vertColTxt].filter(Boolean);
+                const scored = [];
+                const evalText = (t) => {
+                    if (!t) return;
+                    const cand = window.CONTAINER_OCR_METHODOLOGY.extractFromMultiLineOcrText(t, fileHintName);
+                    if (cand && !cand.startsWith('XXX')) {
+                        scored.push({ cand, score: window.CONTAINER_OCR_METHODOLOGY.scoreDesignationCandidate(cand) });
+                    }
+                };
+                evalText(fullTxt);
+                evalText(firstRowTxt);
+                evalText(stickerTxt);
+                evalText(vertColTxt);
+                evalText(chunks.join('\n'));
+                scored.sort((a, b) => b.score - a.score);
 
-                let candidate = window.CONTAINER_OCR_METHODOLOGY.extractFromMultiLineOcrText(textChunks.join('\n'), fileHintName);
-                if (candidate && !candidate.startsWith('XXX')) {
-                    return candidate;
+                // 2. If no high-confidence ISO/SK/OB match yet (score < 80), also run corner crop
+                if (!scored.length || scored[0].score < 80) {
+                    const cornerTxt = await recognizeCrop(cornerDataUrl);
+                    if (cornerTxt) {
+                        chunks.push(cornerTxt);
+                        evalText(cornerTxt);
+                        evalText(chunks.join('\n'));
+                        scored.sort((a, b) => b.score - a.score);
+                    }
                 }
-
-                // 2. Fallback to wider top-right corner crop
-                const cornerTxt = await recognizeCrop(cornerDataUrl || dataUrl);
-                if (cornerTxt) textChunks.push(cornerTxt);
-                return window.CONTAINER_OCR_METHODOLOGY.extractFromMultiLineOcrText(textChunks.join('\n'), fileHintName);
+                const combinedText = chunks.join('\n');
+                const detectedType = window.CONTAINER_OCR_METHODOLOGY.detectIsoTypeFromOcrText(combinedText);
+                return {
+                    designation: scored.length ? scored[0].cand : '',
+                    detectedType,
+                    rawText: combinedText
+                };
             } catch (e) {
-                return '';
+                return { designation: '', detectedType: '', rawText: '' };
             }
         }
 
         async function analyzePhotoDirectPcBrowserAiAndOcr(dataUrl, kind = 'container', fileHintName = '') {
-            // 1. Try connected mobile ShareServer endpoint (/api/analyze-photo) if available (with timeout so it never hangs)
+            // 1. Try connected mobile ShareServer endpoint (/api/analyze-photo) if available (35s timeout for full Gemini + ML Kit)
             if (window.location.protocol.startsWith('http')) {
                 try {
                     const acLocal = typeof AbortController !== 'undefined' ? new AbortController() : null;
-                    const tLocal = acLocal ? setTimeout(() => acLocal.abort(), 12000) : null;
+                    const tLocal = acLocal ? setTimeout(() => acLocal.abort(), 35000) : null;
                     const resp = await fetch('/api/analyze-photo', {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
@@ -22074,8 +22314,9 @@ window.renderPrepravaGoogleCalendarView = function(grid, list, bar, depoMatchedT
                 return null;
             }
 
-            // Decode image ONCE and prepare sharpened crops with frame yields to prevent browser UI freezes
+            // Decode image ONCE and prepare valid JPEG + sharpened crops with frame yields to prevent browser UI freezes
             const {
+                mainAiJpeg,
                 firstRow: firstRowDoorDataUrl,
                 verticalCol: verticalColDataUrl,
                 corner: cornerDataUrl,
@@ -22087,7 +22328,10 @@ window.renderPrepravaGoogleCalendarView = function(grid, list, bar, depoMatchedT
             let aiJson = null;
             if (apiKey && apiKey !== 'MY_GEMINI_API_KEY') {
                 try {
-                    const base64Main = String(dataUrl || '').includes(',') ? dataUrl.split(',')[1] : dataUrl;
+                    const mainSrc = mainAiJpeg || dataUrl;
+                    const mimeMatch = String(mainSrc || '').match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,/);
+                    const mainMime = mimeMatch ? mimeMatch[1] : 'image/jpeg';
+                    const base64Main = String(mainSrc || '').includes(',') ? mainSrc.split(',')[1] : mainSrc;
                     const base64FirstRow = firstRowDoorDataUrl && firstRowDoorDataUrl.includes(',') ? firstRowDoorDataUrl.split(',')[1] : null;
                     const base64VerticalCol = verticalColDataUrl && verticalColDataUrl.includes(',') ? verticalColDataUrl.split(',')[1] : null;
                     const base64Corner = cornerDataUrl && cornerDataUrl.includes(',') ? cornerDataUrl.split(',')[1] : null;
@@ -22102,28 +22346,27 @@ window.renderPrepravaGoogleCalendarView = function(grid, list, bar, depoMatchedT
      • NIKDY nespojuj 'OB' z levého sloupce s PSČ '700 30' z pravého sloupce (výsledek 'OB 0700' nebo 'OB 700' je ZAKÁZANÁ CHYBA — správně je číslo přímo pod 'OB', např. 'OB 1101059'!).
      • NIKDY nespojuj zkratku ulice 'ul.' z 'ul. Pavlovova' s číslem kontejneru (výsledek 'UL 695275' nebo 'UL 115846' je ZAKÁZANÁ CHYBA — správně je 'SK 695275', 'SK 115846'!).
 2. PRIORITA 2 (Mezinárodní formát ISO 6346 - VODOROVNÝ 1. ŘÁDEK NEBO SVISLÝ SLOUPEC V PRAVÉM PROLISU!):
-   - a) Vodorovné značení: V pravém horním rohu vrat kontejneru identifikuj VŽDY POUZE PRVNÍ (NEJVYŠŠÍ) ŘÁDEK S TEXTY, kde je 4místný kód vlastníka končící na 'U', 'J' nebo 'Z' (např. 'MEDU', 'OVLU', 'HNKU', 'PSXU', 'CAIU', 'CARU', 'DSFU', 'MSCU') a 6místné číslo s pomlčkou a kontrolní číslicí (např. 'MEDU 311432-9', 'OVLU 220728-3', 'HNKU 625609-5', 'PSXU 279587-1', 'CAIU 262362-5', 'CARU 002238-0', 'DSFU 237856-7').
-   - b) Svislé (sloupcové) značení v pravém prolisu stěny/vrat: Znaky označení mohou být napsány SVISLE POD SEBOU po jednotlivých písmenech a číslicích v jednom sloupci (např. pod sebou 'O', 'V', 'L', 'U', pod tím '2', '4', '1', '8', '1', '6' a dole kontrolní číslice v bílém čtvercovém rámečku '[2]' -> zapiš vždy ve standardním formátu s pomlčkou: 'OVLU 241816-2', 'OVLU 250605-2', 'OVLU 211421-5').
-   - c) Ignorování kontejnerů v pozadí: Pokud je v levém horním rohu snímku v pozadí částečně vidět jiný kontejner (např. uříznuté 'OVL...'), tento kontejner v pozadí STRIKTNĚ IGNORUJ a čti vždy označení hlavního kontejneru!
-   - STRIKTNĚ ODFILTRUJ A IGNORUJ technické hodnoty na druhém a dalších řádcích pod číslem kontejneru (zejména kód rozměru '22G1', '45G1' a tabulku hmotností 'M. G. W.', 'MAX. GROSS', 'TARE', 'NET', 'PAYLOAD', 'CU. CAP.' a jednotky 'KGS', 'LBS', 'CUFT', 'CUM').
-   - NIKDY nespojuj jednotku váhy 'LBS' nebo 'KGS' s číslem kontejneru (např. 'LBS 311432-9' je ZAKÁZANÁ CHYBA — správně je 'MEDU 311432-9' z prvního řádku!).
+   - a) Vodorovné značení: V pravém horním rohu vrat kontejneru identifikuj VŽDY POUZE PRVNÍ (NEJVYŠŠÍ) ŘÁDEK S TEXTY, kde je 4místný kód vlastníka končící na 'U', 'J' nebo 'Z' (např. 'OVLU', 'MEDU', 'HNKU', 'PSXU', 'CAIU', 'CARU', 'DSFU', 'MSCU') a 6místné číslo s pomlčkou a kontrolní číslicí v rámečku (např. 'OVLU 241816-2', 'MEDU 311432-9', 'OVLU 220728-3', 'HNKU 625609-5', 'CARU 002238-0'). Pozor: mezi 4 písmeny a 6 číslicemi bývá svislá tyč zamykání vrat — tyč NENÍ znak!
+   - b) Svislé (sloupcové) značení v pravém prolisu stěny/vrat: Znaky označení mohou být napsány SVISLE POD SEBOU po jednotlivých písmenech a číslicích v jednom sloupci (např. 'OVLU 241816-2').
+   - c) Rozměrový kód na 2. řádku ('45G1' = Lodní 40' HC, '42G1' = Lodní 40' DV, '22G1' = Lodní 20' DV) použij pro určení pole 'type', ale NIKDY ho nemíchej do označení!
+   - d) STRIKTNĚ ODFILTRUJ A IGNORUJ váhové tabulky ('M. G. W.', 'MAX. GROSS', 'TARE', 'NET', 'PAYLOAD', 'CU. CAP.', 'KGS', 'LBS').
 3. PRIORITA 3 (Částečně zakrytý prefix - REKONSTRUKCE SE NEPROVÁDÍ!):
-   - Pokud je začátek 4místného prefixu přelepený nálepkou (např. 'DONG FANG') nebo mimo záběr a viditelné je pouze koncové 'U' nebo 'LU' před 6místným číslem, zapiš POUZE viditelná písmena (např. 'LU 297591-9', 'U 272460-5', 'U 113091-6', 'U 251501-9'). Nikdy neskládej 'FANC2724605'!
+   - Pokud je začátek 4místného prefixu přelepený nálepkou nebo mimo záběr a viditelné je pouze koncové 'U' nebo 'LU' před 6místným číslem, zapiš POUZE viditelná písmena (např. 'LU 297591-9', 'U 272460-5').
 4. PRIORITA 4 (Nečitelné):
    - Vrať 'XXX 01' (nikdy 'KONT-XX' ani 'LBS ...').
 5. BARVA KONTEJNERU ('color') A PRAVIDLO OVL:
    - Vyber barvu (Bílý, Žlutý, Modrý, Zelený, Červený, Černý, Šedý, Antracit).
-   - ZÁVAZNÉ PRAVIDLO: Kontejnery s označením začínajícím na 'OVL' (např. OVLU ...) jsou VŽDY buď 'Zelený' nebo 'Antracit'! Nikdy jiná barva!
-6. POPIS KONTEJNERU ('description' — CCA 4 SLOVA / STRUČNÁ DISPOZICE):
-   - Rozšiř popis na cca 4 slova: popiš typ, barvu rámu, barvu stěn a dispozici (okna, dveře).
-   - Příklady: 'Obytný, Zelený rám, Bílé stěny, 2x okno' nebo 'Lodní červený rám i stěny' nebo 'Lodní antracit rám i stěny'.
-7. STAV KONTEJNERU ('condition' — 4 SLOVA ZÁSADNÍCH VIZUÁLNÍCH VĚCÍ):
-   - Přibližně 4 slovy popiš zásadní vizuální stav a umístění: např. 'Rezavý, promáčklé dveře', 'Nový, čistý, v přízemí', 'V horním patře na kontejneru', 'Mírná koroze, otevřená vrata'.
-Přiložené snímky: 1) celá fotka, 2) detailně přiostřený 1. nejvyšší řádek s označením na vratech bez váhových tabulek, 3) detailně přiostřený svislý pravý prolis pro svislé značení (např. OVLU 241816-2), 4) širší detail pravého horního rohu vrat, 5) detail oblasti interního štítku SK/OB/PRONÁJEM.
-Vrať striktně JSON s klíči: 'designation', 'type', 'color', 'description', 'condition', 'spz', 'rawExtractedText'.`;
+   - ZÁVAZNÉ PRAVIDLO: Kontejnery s označením začínajícím na 'OVL' (např. OVLU ...) jsou VŽDY buď 'Zelený' nebo 'Antracit'! Nikdy Šedý ani jiná barva!
+6. POPIS KONTEJNERU ('description' — POVINNÉ, CCA 4 SLOVA):
+   - Popiš typ, barvu rámu, barvu stěn a dispozici (okna/dveře).
+   - Příklady: 'Obytný, Zelený rám, Bílé stěny, 2x okno' nebo 'Lodní 40 HC, antracit rám i stěny' nebo 'Lodní červený rám i stěny'.
+7. STAV KONTEJNERU ('condition' — POVINNÉ, CCA 4 SLOVA ZÁSADNÍCH VIZUÁLNÍCH VĚCÍ):
+   - VŽDY vyplň! Přibližně 4 slovy popiš zásadní vizuální stav a umístění: např. 'Rezavý, promáčklé dveře', 'Nový, čistý, v přízemí', 'V horním patře na kontejneru', 'Zachovalý, čistý, bez rzi'.
+Přiložené snímky: 1) celá fotka, 2) detailně přiostřená horní část vrat, 3) svislý pravý prolis, 4) pravý horní roh vrat, 5) oblast štítku SK/OB.
+Vrať STRIKTNĚ POUZE JEDEN JSON objekt (ne pole) s klíči: 'designation', 'type', 'color', 'description', 'condition', 'spz', 'rawExtractedText'.`;
                     const parts = [
                         { text: prompt },
-                        { inlineData: { mimeType: 'image/jpeg', data: base64Main } }
+                        { inlineData: { mimeType: mainMime, data: base64Main } }
                     ];
                     if (base64FirstRow) {
                         parts.push({ inlineData: { mimeType: 'image/jpeg', data: base64FirstRow } });
@@ -22137,7 +22380,7 @@ Vrať striktně JSON s klíči: 'designation', 'type', 'color', 'description', '
                     if (base64Sticker) {
                         parts.push({ inlineData: { mimeType: 'image/jpeg', data: base64Sticker } });
                     }
-                    const models = ['gemini-2.5-flash', 'gemini-3.1-pro-preview', 'gemini-flash-latest'];
+                    const models = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-2.5-pro', 'gemini-flash-latest'];
                     for (const model of models) {
                         try {
                             const ac = typeof AbortController !== 'undefined' ? new AbortController() : null;
@@ -22156,48 +22399,86 @@ Vrať striktně JSON s klíči: 'designation', 'type', 'color', 'description', '
                                 const data = await r.json();
                                 const txt = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
                                 if (txt) {
-                                    const clean = txt.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
-                                    const json = JSON.parse(clean);
-                                    if (json) {
+                                    let clean = txt.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
+                                    const firstBrace = clean.indexOf('{');
+                                    const lastBrace = clean.lastIndexOf('}');
+                                    if (firstBrace > 0 && lastBrace > firstBrace) {
+                                        clean = clean.slice(firstBrace, lastBrace + 1);
+                                    }
+                                    const parsedRaw = JSON.parse(clean);
+                                    const json = Array.isArray(parsedRaw) ? parsedRaw[0] : parsedRaw;
+                                    if (json && typeof json === 'object') {
                                         const fromRaw = window.CONTAINER_OCR_METHODOLOGY.extractFromMultiLineOcrText(json.rawExtractedText || '', fileHintName);
-                                        const rawDes = json.designation || fromRaw;
+                                        const rawDes = json.designation || json.Designation || json.code || json.oznaceni || fromRaw;
                                         let normDes = window.normalizeContainerDesignationJs(rawDes, fileHintName);
-                                        if ((normDes.startsWith('XXX') || /^U\s+\d{6}-\d$/.test(normDes) || /^(?:OB|SK)\s+0?700$/i.test(normDes)) && fromRaw && !fromRaw.startsWith('XXX') && !/^(?:OB|SK)\s+0?700$/i.test(fromRaw)) {
-                                            if (normDes.startsWith('XXX') || /^(?:OB|SK)\s+0?700$/i.test(normDes) || (/^[A-Z]{2,3}[UJZ]\s+\d{6}-\d$/.test(fromRaw) || /^(?:OB|SK|MA)\s+\d{3,8}$/.test(fromRaw))) {
-                                                normDes = fromRaw;
-                                            }
+                                        if (fromRaw && window.CONTAINER_OCR_METHODOLOGY.scoreDesignationCandidate(fromRaw) > window.CONTAINER_OCR_METHODOLOGY.scoreDesignationCandidate(normDes)) {
+                                            normDes = fromRaw;
                                         }
+                                        const detectedIsoType = window.CONTAINER_OCR_METHODOLOGY.detectIsoTypeFromOcrText(json.rawExtractedText || '');
+                                        const rawType = json.type || json.Type || json.containerType || detectedIsoType || "Lodní 20' DV";
+                                        const rawColor = json.color || json.Color || json.barva || '';
+                                        const rawDesc = json.description || json.Description || json.popis || '';
+                                        const rawCond = json.condition || json.Condition || json.stav || json.Stav || '';
                                         json.designation = normDes;
-                                        json.color = window.enforceOvlContainerColorJs(normDes, json.color);
-                                        json.description = window.formatShortContainerDescJs(json.color, json.type || json.containerType, json.description, normDes);
-                                        json.condition = window.formatContainerConditionJs(json.condition || json.stav || '');
+                                        json.type = rawType;
+                                        json.color = window.enforceOvlContainerColorJs(normDes, rawColor);
+                                        json.description = window.formatShortContainerDescJs(json.color, rawType, rawDesc, normDes);
+                                        json.condition = window.formatContainerConditionJs(rawCond);
                                         aiJson = json;
+                                        window.__LAST_GEMINI_AI_ERROR__ = '';
                                         if (normDes && !normDes.startsWith('XXX')) {
+                                            if (!json.condition) {
+                                                const visFallback = await analyzePhotoCanvasClientSide(mainSrc, fileHintName);
+                                                json.condition = visFallback.condition || 'Zachovalý, čistý povrch';
+                                            }
                                             return json;
                                         }
                                         break;
                                     }
                                 }
+                            } else {
+                                const errText = await r.text().catch(() => '');
+                                window.__LAST_GEMINI_AI_ERROR__ = `HTTP ${r.status}`;
+                                console.warn(`[Gemini Vision ${model}] HTTP ${r.status}:`, errText.slice(0, 260));
+                                if (r.status === 401 || r.status === 403) {
+                                    break; // API key invalid/unauthorized — skip remaining models immediately
+                                }
                             }
-                        } catch (err) {}
+                        } catch (err) {
+                            console.warn(`[Gemini Vision ${model}] error:`, err?.message || err);
+                        }
                     }
-                } catch (e) {}
+                } catch (e) {
+                    console.warn('[Gemini Vision] setup error:', e?.message || e);
+                }
             }
 
-            // 3. Browser-side Local OCR fallback / verification (Tesseract.js on sharpened crops)
-            const localOcrDes = await runBrowserLocalOcrOnContainerCrops(dataUrl, firstRowDoorDataUrl, verticalColDataUrl, cornerDataUrl, stickerDataUrl, fileHintName);
+            // 3. Browser-side Local OCR fallback / verification (Tesseract.js on full image + sharpened crops)
+            const localOcrRes = await runBrowserLocalOcrOnContainerCrops(mainAiJpeg || dataUrl, firstRowDoorDataUrl, verticalColDataUrl, cornerDataUrl, stickerDataUrl, fileHintName);
+            const localOcrDes = localOcrRes?.designation || '';
+            const localIsoType = localOcrRes?.detectedType || '';
+            const canvasInfo = await analyzePhotoCanvasClientSide(mainAiJpeg || dataUrl, fileHintName);
+            const baseInfo = aiJson ? { ...canvasInfo, ...aiJson } : canvasInfo;
+            if (!baseInfo.condition) {
+                baseInfo.condition = canvasInfo.condition || 'Zachovalý, čistý povrch';
+            }
             if (localOcrDes && !localOcrDes.startsWith('XXX')) {
-                const baseInfo = aiJson || await analyzePhotoCanvasClientSide(dataUrl, fileHintName);
-                baseInfo.designation = window.normalizeContainerDesignationJs(localOcrDes, fileHintName);
+                const normLocal = window.normalizeContainerDesignationJs(localOcrDes, fileHintName);
+                if (!baseInfo.designation || window.CONTAINER_OCR_METHODOLOGY.scoreDesignationCandidate(normLocal) >= window.CONTAINER_OCR_METHODOLOGY.scoreDesignationCandidate(baseInfo.designation)) {
+                    baseInfo.designation = normLocal;
+                }
+            }
+            if (baseInfo.designation) {
                 if (baseInfo.designation.startsWith('OB')) baseInfo.type = 'Obytný';
                 else if (baseInfo.designation.startsWith('SK')) baseInfo.type = 'Skladový';
-                baseInfo.color = window.enforceOvlContainerColorJs(baseInfo.designation, baseInfo.color || 'Modrý');
-                baseInfo.description = window.formatShortContainerDescJs(baseInfo.color, baseInfo.type || "Lodní 20' DV", baseInfo.description || '', baseInfo.designation);
-                baseInfo.condition = window.formatContainerConditionJs(baseInfo.condition || baseInfo.stav || '');
-                return baseInfo;
+                else if (localIsoType) baseInfo.type = localIsoType;
+            } else if (localIsoType) {
+                baseInfo.type = localIsoType;
             }
-
-            return aiJson;
+            baseInfo.color = window.enforceOvlContainerColorJs(baseInfo.designation, baseInfo.color || canvasInfo.color || 'Modrý');
+            baseInfo.description = window.formatShortContainerDescJs(baseInfo.color, baseInfo.type || "Lodní 20' DV", baseInfo.description || '', baseInfo.designation);
+            baseInfo.condition = window.formatContainerConditionJs(baseInfo.condition || baseInfo.stav || canvasInfo.condition || '');
+            return baseInfo;
         }
 
         window.extractDataFromPhotoAsync = async (dataUrl, kind = 'customer', fileHintName = '') => {
@@ -25023,7 +25304,7 @@ function buildShareTextSummary(type, id) {
     </script>
 
     <!-- ============================================================================ -->
-    <!-- MOBILNÍ APLIKACE PRO iPHONE — VÝHRADNĚ PRO ŘIDIČE (SEKCE PŘEPRAVA v496)      -->
+    <!-- MOBILNÍ APLIKACE PRO iPHONE — VÝHRADNĚ PRO ŘIDIČE (SEKCE PŘEPRAVA v497)      -->
     <!-- Zkrácená verze Přepravy: ostatní agendy jsou na iPhonu kompletně skryté.     -->
     <!-- ============================================================================ -->
     <style id="iphoneAppStyles">
@@ -25309,7 +25590,7 @@ function buildShareTextSummary(type, id) {
                     <span class="material-icons text-[#38BDF8] text-xl">speed</span>
                     <div>
                         <div class="font-black text-sm leading-tight text-white">Aktualizace</div>
-                        <div id="iosModalVersionBadge" class="text-[11px] text-[#94A3B8] font-bold">Přeprava • v 496</div>
+                        <div id="iosModalVersionBadge" class="text-[11px] text-[#94A3B8] font-bold">Přeprava • v 497</div>
                     </div>
                 </div>
                 <button type="button" onclick="closeIphoneInstallModal()" class="px-3 py-1.5 rounded-lg bg-[#334155] hover:bg-[#475569] text-white text-xs font-extrabold transition" title="Zavřít">
@@ -25351,7 +25632,7 @@ function buildShareTextSummary(type, id) {
 
                 <!-- Skrytý progress bar element pro zpětnou kompatibilitu -->
                 <div id="iosGhUpdateProgressBar" class="hidden"></div>
-                <div id="iosGhRemoteVerBadge" class="hidden">v 496</div>
+                <div id="iosGhRemoteVerBadge" class="hidden">v 497</div>
 
                 <!-- Stavový text pod tachometrem -->
                 <p id="iosGhUpdateStatusText" class="text-xs font-bold text-[#CBD5E1] min-h-[32px] flex items-center justify-center px-2">
@@ -25721,7 +26002,7 @@ function buildShareTextSummary(type, id) {
         };
 
         window.shareAndroidInstallWhatsApp = function() {
-            const ver = window.CURRENT_SW_VERSION_NAME || '496';
+            const ver = window.CURRENT_SW_VERSION_NAME || '497';
             const url = 'https://kont-premysl-sliva.github.io/Home_1/iphone/iphone.html?android=1&install=1';
             const txt = `Kontejnery Ostrava — Rychlá instalace mobilní aplikace pro Android přes prohlížeč Chrome bez APK (v ${ver}): ${url}`;
             window.open(`https://wa.me/?text=${encodeURIComponent(txt)}`, '_blank');
