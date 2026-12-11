@@ -5,7 +5,7 @@
   "currentVersion": 500,
   "versionCode": 500,
   "versionName": "500.0",
-  "releaseDate": "9.12.2026",
+  "releaseDate": "11.12.2026",
   "maxKeptVersions": 3,
   "keptVersions": ["v500","v499","v498"],
   "files": [
