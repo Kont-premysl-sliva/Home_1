@@ -2,15 +2,15 @@
   "platform": "ANDROID_VERZE",
   "folder": "android/",
   "applicationId": "com.aistudio.containerscanner.cxkqab",
-  "currentVersion": 502,
-  "versionCode": 502,
-  "versionName": "502.0",
+  "currentVersion": 503,
+  "versionCode": 503,
+  "versionName": "503.0",
   "releaseDate": "21.12.2026",
   "maxKeptVersions": 3,
-  "keptVersions": ["v502","v501","v500"],
+  "keptVersions": ["v503","v502","v501"],
   "files": [
+    "android/Kontejnery_Ostrava_Android_v503.json",
     "android/Kontejnery_Ostrava_Android_v502.json",
-    "android/Kontejnery_Ostrava_Android_v501.json",
-    "android/Kontejnery_Ostrava_Android_v500.json"
+    "android/Kontejnery_Ostrava_Android_v501.json"
   ]
 }
