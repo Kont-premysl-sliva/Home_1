@@ -543,7 +543,7 @@ try {
             <!-- Verze aplikace a datum -->
             <div class="inline-flex items-center gap-1.5 bg-sky-950/80 border border-sky-400/40 text-sky-200 px-3 py-1 rounded-full text-xs font-black shadow-inner mb-4">
                 <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-                <span id="loginVersionDisplay">v 500 • 1.12.2026</span>
+                <span id="loginVersionDisplay">v 501 • 21.12.2026</span>
             </div>
 
             <!-- Přepínač PC vs Řidič -->
@@ -931,7 +931,7 @@ try {
                 <span>KONTEJNERY OSTRAVA - POHODA</span>
                 <span class="hidden" id="pohodaWindowTitleAgenda"></span>
                 <button type="button" onclick="window.handleHeaderUpdateClick()" class="cursor-pointer bg-[#0A2E6E] hover:bg-blue-900 text-white text-[10px] font-extrabold px-2 py-0.5 rounded shadow-sm border border-sky-300/50 flex items-center gap-1" title="Verze aplikace • Kliknutím zkontrolujete nebo ručně potvrdíte novou aktualizaci">
-                    <span id="headerVersionBadge">v 500 • 1.12.2026</span>
+                    <span id="headerVersionBadge">v 501 • 21.12.2026</span>
                     <span id="ghUpdateBadge" class="hidden bg-[#CC0000] text-yellow-200 text-[10px] px-1.5 py-0.5 rounded font-black animate-pulse flex items-center gap-0.5"><span class="material-icons text-[11px]">system_update_alt</span><span>NOVÁ</span></span>
                 </button>
             </h1>
@@ -2166,6 +2166,25 @@ try {
                                 <button type="button" onclick="removeTransportPhoto('main')" class="bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 px-1.5 py-1 rounded text-[10px] font-bold">✕</button>
                             </div>
                         </div>
+                    </div>
+                </div>
+
+                <!-- FAKTURACE PŘEPRAVY (POUZE POKUD JE ODLIŠENO / V SEKCI HOTOVO) -->
+                <div id="t_hotovoBillingSection" class="hidden bg-amber-50 border-2 border-amber-400 rounded-xl p-3 space-y-2">
+                    <div class="flex items-center gap-1.5">
+                        <span class="material-icons text-base text-amber-700">receipt_long</span>
+                        <span class="text-xs font-black text-amber-900 uppercase tracking-wide">Fakturace přepravy</span>
+                    </div>
+                    <div>
+                        <label for="t_transportPrice" class="block text-[11px] font-extrabold text-amber-950 mb-1">Cena za přepravu</label>
+                        <div class="relative flex items-center">
+                            <input type="text" inputmode="decimal" id="t_transportPrice" class="erp-input font-extrabold text-xs h-9 w-full pr-10 bg-white border-amber-400 focus:border-amber-600" placeholder="Zadejte cenu přepravy (např. 3500)">
+                            <span class="absolute right-2.5 text-xs font-black text-amber-800 pointer-events-none">Kč</span>
+                        </div>
+                    </div>
+                    <div>
+                        <label for="t_invoicingNote" class="block text-[11px] font-extrabold text-amber-950 mb-1">Poznámka k fakturaci</label>
+                        <input type="text" id="t_invoicingNote" class="erp-input font-semibold text-xs h-9 w-full bg-white border-amber-300 focus:border-amber-600" placeholder="Např. čekání 30 min, vícepráce, bez DPH...">
                     </div>
                 </div>
             </div>
@@ -3459,10 +3478,10 @@ try {
 
     <script>
     (function() {
-        const CURRENT_SW_VERSION = 500;
+        const CURRENT_SW_VERSION = 501;
         const CURRENT_SW_VERSION_NAME = CURRENT_SW_VERSION;
-        const CURRENT_SW_RELEASE_DATE = "1.12.2026";
-        const CURRENT_SW_RELEASE_DATE_SPACED = "1. 12. 2026";
+        const CURRENT_SW_RELEASE_DATE = "21.12.2026";
+        const CURRENT_SW_RELEASE_DATE_SPACED = "21. 12. 2026";
         window.CURRENT_SW_VERSION = CURRENT_SW_VERSION;
         window.CURRENT_SW_VERSION_NAME = CURRENT_SW_VERSION_NAME;
         window.CURRENT_SW_RELEASE_DATE = CURRENT_SW_RELEASE_DATE;
@@ -11371,6 +11390,85 @@ try {
             }
         };
 
+        window.markTransportBillingDirty = (domKey) => {
+            const stEl = document.getElementById(`t_card_billing_status_${domKey}`);
+            if (stEl) {
+                stEl.textContent = 'Neuloženo';
+                stEl.className = 'text-[10px] font-extrabold text-amber-700';
+            }
+            const btnEl = document.getElementById(`t_card_billing_btn_${domKey}`);
+            if (btnEl) {
+                btnEl.classList.remove('hidden');
+            }
+        };
+
+        window.saveTransportBillingInline = (id, domKey, fromButton = false) => {
+            const doSave = () => {
+                try {
+                    const t = (allTransports || []).find(x => String(x.id) === String(id));
+                    if (!t) return;
+                    const priceInput = document.getElementById(`t_card_price_${domKey}`);
+                    const noteInput = document.getElementById(`t_card_invnote_${domKey}`);
+                    const priceVal = (priceInput ? priceInput.value : (t.transportPrice || t.cenaPrepravy || '')).trim();
+                    const noteVal = (noteInput ? noteInput.value : (t.invoicingNote || t.poznamkaFakturace || '')).trim();
+                    const prevPrice = String(t.transportPrice || t.cenaPrepravy || '').trim();
+                    const prevNote = String(t.invoicingNote || t.poznamkaFakturace || '').trim();
+                    const changed = priceVal !== prevPrice || noteVal !== prevNote;
+
+                    const stEl = document.getElementById(`t_card_billing_status_${domKey}`);
+                    const btnEl = document.getElementById(`t_card_billing_btn_${domKey}`);
+
+                    if (!changed) {
+                        if (stEl) {
+                            stEl.textContent = (priceVal || noteVal) ? '✓ Uloženo' : '';
+                            stEl.className = 'text-[10px] font-extrabold text-emerald-700';
+                        }
+                        if (btnEl) btnEl.classList.add('hidden');
+                        if (fromButton) showToast('Fakturační údaje jsou uloženy');
+                        return;
+                    }
+
+                    const updated = {
+                        ...t,
+                        transportPrice: priceVal,
+                        cenaPrepravy: priceVal,
+                        invoicingNote: noteVal,
+                        poznamkaFakturace: noteVal,
+                        timestamp: Date.now()
+                    };
+                    upsert('transports', allTransports, t.id, updated);
+                    try {
+                        if (typeof pushSyncToMobileBridgeAndServer === 'function') pushSyncToMobileBridgeAndServer();
+                    } catch (e) {}
+
+                    if (stEl) {
+                        stEl.textContent = (priceVal || noteVal) ? '✓ Uloženo' : '';
+                        stEl.className = 'text-[10px] font-extrabold text-emerald-700';
+                    }
+                    if (btnEl) btnEl.classList.add('hidden');
+                    showToast('Cena za přepravu a poznámka k fakturaci uloženy');
+                } catch (err) {
+                    console.error("Chyba při ukládání fakturačních údajů přepravy:", err);
+                }
+            };
+
+            if (!fromButton) {
+                setTimeout(() => {
+                    const activeId = document.activeElement ? document.activeElement.id : '';
+                    if (
+                        activeId === `t_card_price_${domKey}` ||
+                        activeId === `t_card_invnote_${domKey}` ||
+                        activeId === `t_card_billing_btn_${domKey}`
+                    ) {
+                        return;
+                    }
+                    doSave();
+                }, 120);
+            } else {
+                doSave();
+            }
+        };
+
         window.quickSetAgendaStatus = (agendaType, id, newStatus) => {
             if (agendaType === 'objednavka') {
                 const o = getMergedOrders().find(x => x.id === id) || allCustomers.find(x => x.id === id);
@@ -13998,7 +14096,7 @@ ${itemsXml}
                         return t._cachedSearchStr;
                     }
                     t._cachedSearchVer = ver;
-                    t._cachedSearchStr = [t.designation, t.company, t.customerCompany, t.customerName, t.customerInitials, t.spz, t.driver, t.destinationLocation, t.customerAddress, t.internalNote, t.note, t.transportDate, t.dateText].join(' ').toLowerCase();
+                    t._cachedSearchStr = [t.designation, t.company, t.customerCompany, t.customerName, t.customerInitials, t.spz, t.driver, t.destinationLocation, t.customerAddress, t.internalNote, t.note, t.transportPrice, t.cenaPrepravy, t.invoicingNote, t.poznamkaFakturace, t.transportDate, t.dateText].join(' ').toLowerCase();
                     return t._cachedSearchStr;
                 };
                 const extractAllTransportPhotosForCard = (t) => {
@@ -14200,6 +14298,34 @@ ${itemsXml}
                         const hasPoznamka = Boolean(iosPoznamka && iosPoznamka !== '—');
                         const iosInterni = (t.internalNote || t.interniPoznamka || '').trim();
                         const hasInterni = Boolean(iosInterni && iosInterni !== '—');
+                        const escAttr = (v) => String(v || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+                        const billingDomKey = `ios_${String(t.id || '').replace(/[^a-zA-Z0-9_-]/g, '_')}`;
+                        const iosCenaPrepravy = (t.transportPrice || t.cenaPrepravy || '').trim();
+                        const iosPoznamkaFakturace = (t.invoicingNote || t.poznamkaFakturace || '').trim();
+                        const iosHotovoBillingHtml = isAlreadyHotovo ? `
+                            <div class="px-2.5 py-2 border-t-2 border-amber-400 bg-amber-50 space-y-1.5" onclick="event.stopPropagation()">
+                                <div class="flex items-center justify-between">
+                                    <span class="text-[10px] font-black text-amber-900 uppercase tracking-wide flex items-center gap-1">
+                                        <span class="material-icons text-xs text-amber-700">receipt_long</span>
+                                        FAKTURACE PŘEPRAVY
+                                    </span>
+                                    <span id="t_card_billing_status_${billingDomKey}" class="text-[10px] font-extrabold text-emerald-700">${(iosCenaPrepravy || iosPoznamkaFakturace) ? '✓ Uloženo' : ''}</span>
+                                </div>
+                                <div>
+                                    <label for="t_card_price_${billingDomKey}" class="block text-[10px] font-extrabold text-amber-950 mb-0.5">Cena za přepravu</label>
+                                    <div class="relative flex items-center">
+                                        <input type="text" inputmode="decimal" id="t_card_price_${billingDomKey}" value="${escAttr(iosCenaPrepravy)}" placeholder="Zadejte cenu přepravy..." oninput="window.markTransportBillingDirty('${billingDomKey}')" onblur="window.saveTransportBillingInline('${t.id}', '${billingDomKey}', false)" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur();}" class="w-full h-9 pl-2.5 pr-9 rounded-lg border border-amber-400 bg-white font-extrabold text-slate-900 text-xs focus:border-amber-600 outline-none shadow-inner">
+                                        <span class="absolute right-2.5 text-xs font-black text-amber-800 pointer-events-none">Kč</span>
+                                    </div>
+                                </div>
+                                <div>
+                                    <label for="t_card_invnote_${billingDomKey}" class="block text-[10px] font-extrabold text-amber-950 mb-0.5">Poznámka k fakturaci</label>
+                                    <input type="text" id="t_card_invnote_${billingDomKey}" value="${escAttr(iosPoznamkaFakturace)}" placeholder="Např. čekání, vícepráce, bez DPH..." oninput="window.markTransportBillingDirty('${billingDomKey}')" onblur="window.saveTransportBillingInline('${t.id}', '${billingDomKey}', false)" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur();}" class="w-full h-9 px-2.5 rounded-lg border border-slate-300 bg-white font-semibold text-slate-900 text-xs focus:border-amber-600 outline-none shadow-inner">
+                                </div>
+                                <button type="button" id="t_card_billing_btn_${billingDomKey}" onclick="window.saveTransportBillingInline('${t.id}', '${billingDomKey}', true)" class="hidden w-full h-9 rounded-lg bg-amber-600 hover:bg-amber-700 active:scale-95 text-white font-black text-xs flex items-center justify-center gap-1 shadow">
+                                    <span class="material-icons text-sm">check</span> ULOŽIT CENU A POZNÁMKU
+                                </button>
+                            </div>` : '';
 
                         grid._add = `<div onclick="openPrepravaModal('${t.id}')" class="${cardCls} ios-preprava-card rounded-xl shadow-md overflow-hidden cursor-pointer flex flex-col justify-between">
                             <div>
@@ -14243,9 +14369,40 @@ ${itemsXml}
                                     <span>${isAlreadyHotovo ? 'HOTOVO (VRÁTIT MEZI NOVÉ)' : 'HOTOVO'}</span>
                                 </button>
                             </div>
+                            ${iosHotovoBillingHtml}
                         </div>`;
                         return;
                     }
+
+                    const isPcAlreadyHotovo = matchesAgendaStatusTabJs(t.status, 'HOTOVO');
+                    const escPcAttr = (v) => String(v || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+                    const pcBillingDomKey = `pc_${String(t.id || '').replace(/[^a-zA-Z0-9_-]/g, '_')}`;
+                    const pcCenaPrepravy = (t.transportPrice || t.cenaPrepravy || '').trim();
+                    const pcPoznamkaFakturace = (t.invoicingNote || t.poznamkaFakturace || '').trim();
+                    const pcHotovoBillingHtml = isPcAlreadyHotovo ? `
+                        <div class="px-2.5 py-2 border-t-2 border-amber-400 bg-amber-50 space-y-1.5 flex-shrink-0" onclick="event.stopPropagation()">
+                            <div class="flex items-center justify-between">
+                                <span class="text-[10px] font-black text-amber-900 uppercase tracking-wide flex items-center gap-1">
+                                    <span class="material-icons text-xs text-amber-700">receipt_long</span>
+                                    FAKTURACE PŘEPRAVY
+                                </span>
+                                <span id="t_card_billing_status_${pcBillingDomKey}" class="text-[10px] font-extrabold text-emerald-700">${(pcCenaPrepravy || pcPoznamkaFakturace) ? '✓ Uloženo' : ''}</span>
+                            </div>
+                            <div>
+                                <label for="t_card_price_${pcBillingDomKey}" class="block text-[10px] font-extrabold text-amber-950 mb-0.5">Cena za přepravu</label>
+                                <div class="relative flex items-center">
+                                    <input type="text" inputmode="decimal" id="t_card_price_${pcBillingDomKey}" value="${escPcAttr(pcCenaPrepravy)}" placeholder="Zadejte cenu přepravy..." oninput="window.markTransportBillingDirty('${pcBillingDomKey}')" onblur="window.saveTransportBillingInline('${t.id}', '${pcBillingDomKey}', false)" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur();}" class="w-full h-7 pl-2 pr-8 rounded border border-amber-400 bg-white font-extrabold text-slate-900 text-xs focus:border-amber-600 outline-none">
+                                    <span class="absolute right-2 text-[11px] font-black text-amber-800 pointer-events-none">Kč</span>
+                                </div>
+                            </div>
+                            <div>
+                                <label for="t_card_invnote_${pcBillingDomKey}" class="block text-[10px] font-extrabold text-amber-950 mb-0.5">Poznámka k fakturaci</label>
+                                <input type="text" id="t_card_invnote_${pcBillingDomKey}" value="${escPcAttr(pcPoznamkaFakturace)}" placeholder="Poznámka k fakturaci..." oninput="window.markTransportBillingDirty('${pcBillingDomKey}')" onblur="window.saveTransportBillingInline('${t.id}', '${pcBillingDomKey}', false)" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur();}" class="w-full h-7 px-2 rounded border border-slate-300 bg-white font-semibold text-slate-900 text-xs focus:border-amber-600 outline-none">
+                            </div>
+                            <button type="button" id="t_card_billing_btn_${pcBillingDomKey}" onclick="window.saveTransportBillingInline('${t.id}', '${pcBillingDomKey}', true)" class="hidden w-full h-7 rounded bg-amber-600 hover:bg-amber-700 text-white font-black text-[11px] flex items-center justify-center gap-1 shadow-sm">
+                                <span class="material-icons text-xs">check</span> ULOŽIT CENU A POZNÁMKU
+                            </button>
+                        </div>` : '';
 
                     grid._add = `<div onclick="openPrepravaModal('${t.id}')" class="${cardCls} rounded-xl shadow-md overflow-hidden cursor-pointer flex flex-col justify-between transition-all hover:shadow-lg w-full self-start group" style="height: auto !important; min-height: 0 !important;">
                         <div>
@@ -14289,6 +14446,7 @@ ${itemsXml}
                             <button type="button" onclick="shareRecordCardEmail('preprava','${t.id}')" class="w-full bg-[#0284C7] hover:bg-sky-700 text-white text-[10px] font-extrabold px-1 rounded shadow-sm inline-flex items-center justify-center gap-0.5 truncate" style="height: 25px !important; min-height: 25px !important;" title="Odeslat e-mailem"><span class="material-icons text-xs">mail</span> EMAIL</button>
                             <button type="button" onclick="quickDeleteTransport('${t.id}')" class="w-full bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-[10px] font-black px-1 rounded shadow-sm inline-flex items-center justify-center" style="height: 25px !important; min-height: 25px !important;" title="Smazat přepravu">✕</button>
                         </div>
+                        ${pcHotovoBillingHtml}
                     </div>`;
                 });
                 else {
@@ -24032,12 +24190,17 @@ Vrať STRIKTNĚ POUZE JEDEN JSON objekt (ne pole) s klíči: 'designation', 'typ
             const isVraceni = document.getElementById('t_isVraceni')?.value === 'true';
             const val = (stEl.value || 'NOVÁ').toUpperCase();
             let bgClass = isVraceni ? 'bg-[#881337]' : 'bg-[#0284C7]';
-            if (val === 'HOTOVO' || val === 'REALIZOVÁNO' || val === 'DOKONČENO') {
+            const isHotovoStatus = val === 'HOTOVO' || val === 'REALIZOVÁNO' || val === 'REALIZOVANÉ' || val === 'DOKONČENO' || val === 'VYŘÍZENO';
+            if (isHotovoStatus) {
                 bgClass = 'bg-[#16A34A]';
             } else if (val === 'ZRUŠENO' || val === 'STORNO') {
                 bgClass = 'bg-red-600';
             }
             stEl.className = `${bgClass} text-white text-xs font-extrabold px-2.5 h-[29px] rounded-lg border border-white/70 shadow-sm cursor-pointer outline-none`;
+            const billingSection = document.getElementById('t_hotovoBillingSection');
+            if (billingSection) {
+                billingSection.classList.toggle('hidden', !isHotovoStatus);
+            }
         };
 
         window.updateTransportModalKindUI = (isVraceni) => {
@@ -24536,6 +24699,10 @@ Vrať STRIKTNĚ POUZE JEDEN JSON objekt (ne pole) s klíči: 'designation', 'typ
             document.getElementById('t_note').value = t?.note || '';
             const intNoteInput = document.getElementById('t_internalNote');
             if (intNoteInput) intNoteInput.value = t?.internalNote || t?.interniPoznamka || '';
+            const priceInput = document.getElementById('t_transportPrice');
+            if (priceInput) priceInput.value = t?.transportPrice || t?.cenaPrepravy || '';
+            const invNoteInput = document.getElementById('t_invoicingNote');
+            if (invNoteInput) invNoteInput.value = t?.invoicingNote || t?.poznamkaFakturace || '';
             document.getElementById('t_custCompany').value = t?.customerCompany || t?.company || '';
             document.getElementById('t_custIc').value = t?.customerIc || '';
             document.getElementById('t_custDic').value = t?.customerDic || '';
@@ -24582,6 +24749,8 @@ Vrať STRIKTNĚ POUZE JEDEN JSON objekt (ne pole) s klíči: 'designation', 'typ
             const isVraceniVal = document.getElementById('t_isVraceni')?.value === 'true';
             const addrLoc = document.getElementById('t_custAddress').value.trim();
             const intNoteVal = (document.getElementById('t_internalNote')?.value || '').trim();
+            const transportPriceVal = (document.getElementById('t_transportPrice')?.value || '').trim();
+            const invoicingNoteVal = (document.getElementById('t_invoicingNote')?.value || '').trim();
 
             const rawSlots = {
                 containerImageUri: sanitizeSinglePhotoUri(document.getElementById('t_containerImageUri')?.value || ''),
@@ -24617,6 +24786,10 @@ Vrať STRIKTNĚ POUZE JEDEN JSON objekt (ne pole) s klíči: 'designation', 'typ
                 note: document.getElementById('t_note').value.trim(),
                 internalNote: intNoteVal,
                 interniPoznamka: intNoteVal,
+                transportPrice: transportPriceVal,
+                cenaPrepravy: transportPriceVal,
+                invoicingNote: invoicingNoteVal,
+                poznamkaFakturace: invoicingNoteVal,
                 customerCompany: custComp || comp,
                 customerName: osoba,
                 prevzalaOsoba: osoba,
@@ -25625,7 +25798,7 @@ function buildShareTextSummary(type, id) {
     </script>
 
     <!-- ============================================================================ -->
-    <!-- MOBILNÍ APLIKACE PRO iPHONE — VÝHRADNĚ PRO ŘIDIČE (SEKCE PŘEPRAVA v500)      -->
+    <!-- MOBILNÍ APLIKACE PRO iPHONE — VÝHRADNĚ PRO ŘIDIČE (SEKCE PŘEPRAVA v501)      -->
     <!-- Zkrácená verze Přepravy: ostatní agendy jsou na iPhonu kompletně skryté.     -->
     <!-- ============================================================================ -->
     <style id="iphoneAppStyles">
@@ -25911,7 +26084,7 @@ function buildShareTextSummary(type, id) {
                     <span class="material-icons text-[#38BDF8] text-xl">speed</span>
                     <div>
                         <div class="font-black text-sm leading-tight text-white">Aktualizace</div>
-                        <div id="iosModalVersionBadge" class="text-[11px] text-[#94A3B8] font-bold">Přeprava • v 500</div>
+                        <div id="iosModalVersionBadge" class="text-[11px] text-[#94A3B8] font-bold">Přeprava • v 501</div>
                     </div>
                 </div>
                 <button type="button" onclick="closeIphoneInstallModal()" class="px-3 py-1.5 rounded-lg bg-[#334155] hover:bg-[#475569] text-white text-xs font-extrabold transition" title="Zavřít">
@@ -25953,7 +26126,7 @@ function buildShareTextSummary(type, id) {
 
                 <!-- Skrytý progress bar element pro zpětnou kompatibilitu -->
                 <div id="iosGhUpdateProgressBar" class="hidden"></div>
-                <div id="iosGhRemoteVerBadge" class="hidden">v 500</div>
+                <div id="iosGhRemoteVerBadge" class="hidden">v 501</div>
 
                 <!-- Stavový text pod tachometrem -->
                 <p id="iosGhUpdateStatusText" class="text-xs font-bold text-[#CBD5E1] min-h-[32px] flex items-center justify-center px-2">
@@ -26323,7 +26496,7 @@ function buildShareTextSummary(type, id) {
         };
 
         window.shareAndroidInstallWhatsApp = function() {
-            const ver = window.CURRENT_SW_VERSION_NAME || '500';
+            const ver = window.CURRENT_SW_VERSION_NAME || '501';
             const url = 'https://kont-premysl-sliva.github.io/Home_1/iphone/iphone.html?android=1&install=1';
             const txt = `Kontejnery Ostrava — Rychlá instalace mobilní aplikace pro Android přes prohlížeč Chrome bez APK (v ${ver}): ${url}`;
             window.open(`https://wa.me/?text=${encodeURIComponent(txt)}`, '_blank');
