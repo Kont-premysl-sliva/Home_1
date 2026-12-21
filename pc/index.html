@@ -543,7 +543,7 @@ try {
             <!-- Verze aplikace a datum -->
             <div class="inline-flex items-center gap-1.5 bg-sky-950/80 border border-sky-400/40 text-sky-200 px-3 py-1 rounded-full text-xs font-black shadow-inner mb-4">
                 <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-                <span id="loginVersionDisplay">v 501 • 21.12.2026</span>
+                <span id="loginVersionDisplay">v 502 • 21.12.2026</span>
             </div>
 
             <!-- Přepínač PC vs Řidič -->
@@ -931,7 +931,7 @@ try {
                 <span>KONTEJNERY OSTRAVA - POHODA</span>
                 <span class="hidden" id="pohodaWindowTitleAgenda"></span>
                 <button type="button" onclick="window.handleHeaderUpdateClick()" class="cursor-pointer bg-[#0A2E6E] hover:bg-blue-900 text-white text-[10px] font-extrabold px-2 py-0.5 rounded shadow-sm border border-sky-300/50 flex items-center gap-1" title="Verze aplikace • Kliknutím zkontrolujete nebo ručně potvrdíte novou aktualizaci">
-                    <span id="headerVersionBadge">v 501 • 21.12.2026</span>
+                    <span id="headerVersionBadge">v 502 • 21.12.2026</span>
                     <span id="ghUpdateBadge" class="hidden bg-[#CC0000] text-yellow-200 text-[10px] px-1.5 py-0.5 rounded font-black animate-pulse flex items-center gap-0.5"><span class="material-icons text-[11px]">system_update_alt</span><span>NOVÁ</span></span>
                 </button>
             </h1>
@@ -2170,21 +2170,110 @@ try {
                 </div>
 
                 <!-- FAKTURACE PŘEPRAVY (POUZE POKUD JE ODLIŠENO / V SEKCI HOTOVO) -->
-                <div id="t_hotovoBillingSection" class="hidden bg-amber-50 border-2 border-amber-400 rounded-xl p-3 space-y-2">
-                    <div class="flex items-center gap-1.5">
-                        <span class="material-icons text-base text-amber-700">receipt_long</span>
-                        <span class="text-xs font-black text-amber-900 uppercase tracking-wide">Fakturace přepravy</span>
+                <div id="t_hotovoBillingSection" class="hidden bg-amber-50 border-2 border-amber-400 rounded-xl p-3 space-y-2.5">
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-1.5">
+                            <span class="material-icons text-base text-amber-700">receipt_long</span>
+                            <span class="text-xs font-black text-amber-900 uppercase tracking-wide">Cena za přepravu a fakturace</span>
+                        </div>
+                        <span class="text-[10px] font-bold text-amber-800">Sleva % z ceny bez DPH</span>
                     </div>
-                    <div>
-                        <label for="t_transportPrice" class="block text-[11px] font-extrabold text-amber-950 mb-1">Cena za přepravu</label>
-                        <div class="relative flex items-center">
-                            <input type="text" inputmode="decimal" id="t_transportPrice" class="erp-input font-extrabold text-xs h-9 w-full pr-10 bg-white border-amber-400 focus:border-amber-600" placeholder="Zadejte cenu přepravy (např. 3500)">
-                            <span class="absolute right-2.5 text-xs font-black text-amber-800 pointer-events-none">Kč</span>
+
+                    <div class="overflow-x-auto rounded-lg border border-slate-300 bg-white shadow-xs">
+                        <table class="w-full border-collapse text-xs min-w-[600px]">
+                            <thead>
+                                <tr class="bg-gradient-to-b from-slate-100 to-slate-200 border-b border-slate-300 text-[11px] font-extrabold text-slate-800">
+                                    <th class="text-left px-2 py-1.5 border-r border-slate-300">Položka</th>
+                                    <th class="text-right px-2 py-1.5 border-r border-slate-300 w-16">Počet</th>
+                                    <th class="text-center px-1.5 py-1.5 border-r border-slate-300 w-10">Jedn.</th>
+                                    <th class="text-right px-2 py-1.5 border-r border-slate-300 w-24">Cena bez DPH</th>
+                                    <th class="text-right px-2 py-1.5 border-r border-slate-300 w-16">Sleva %</th>
+                                    <th class="text-right px-2 py-1.5 border-r border-slate-300 w-24">Základ</th>
+                                    <th class="text-center px-1.5 py-1.5 border-r border-slate-300 w-20">DPH</th>
+                                    <th class="text-right px-2 py-1.5 border-r border-slate-300 w-24">Celkem</th>
+                                    <th class="text-center px-1.5 py-1.5 w-16">Akce</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-200">
+                                <tr>
+                                    <td class="p-1.5 border-r border-slate-200">
+                                        <input type="text" id="t_bill_modal_0_text" value="Přeprava a manipulace" oninput="window.recalcTransportBillingDom('modal', false)" class="w-full h-8 px-2 rounded border border-slate-300 bg-white font-bold text-slate-900 text-xs focus:border-sky-600 outline-none">
+                                    </td>
+                                    <td class="p-1.5 border-r border-slate-200">
+                                        <input type="text" inputmode="decimal" id="t_bill_modal_0_pocet" value="1" oninput="window.recalcTransportBillingDom('modal', false)" class="w-full h-8 px-1.5 rounded border border-slate-300 bg-white font-bold text-slate-900 text-xs text-right focus:border-sky-600 outline-none">
+                                    </td>
+                                    <td class="p-1.5 border-r border-slate-200 text-center font-semibold text-slate-600">ks</td>
+                                    <td class="p-1.5 border-r border-slate-200">
+                                        <input type="text" inputmode="decimal" id="t_bill_modal_0_cena" value="" placeholder="0" oninput="window.recalcTransportBillingDom('modal', false)" class="w-full h-8 px-2 rounded border border-slate-300 bg-white font-extrabold text-slate-900 text-xs text-right focus:border-sky-600 outline-none">
+                                    </td>
+                                    <td class="p-1.5 border-r border-slate-200">
+                                        <input type="text" inputmode="decimal" id="t_bill_modal_0_sleva" value="0" placeholder="0" oninput="window.recalcTransportBillingDom('modal', false)" class="w-full h-8 px-1.5 rounded border border-slate-300 bg-white font-bold text-slate-900 text-xs text-right focus:border-sky-600 outline-none">
+                                    </td>
+                                    <td class="px-2 py-1.5 border-r border-slate-200 text-right font-extrabold text-slate-900 whitespace-nowrap" id="t_bill_modal_0_zaklad">0 Kč</td>
+                                    <td class="p-1.5 border-r border-slate-200">
+                                        <select id="t_bill_modal_0_dph" onchange="window.recalcTransportBillingDom('modal', false)" class="w-full h-8 px-1 rounded border border-slate-300 bg-white font-bold text-slate-900 text-xs focus:border-sky-600 outline-none cursor-pointer">
+                                            <option value="21">21%</option>
+                                            <option value="12">12%</option>
+                                            <option value="0">0%</option>
+                                        </select>
+                                    </td>
+                                    <td class="px-2 py-1.5 border-r border-slate-200 text-right font-extrabold text-slate-900 whitespace-nowrap" id="t_bill_modal_0_celkem">0 Kč</td>
+                                    <td class="p-1.5 text-center">
+                                        <button type="button" onclick="window.clearTransportBillingRow('modal', 0, null)" class="text-red-600 hover:text-red-800 hover:underline font-extrabold text-[11px] px-1 py-1">Smazat</button>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td class="p-1.5 border-r border-slate-200">
+                                        <input type="text" id="t_bill_modal_1_text" value="Ostatní" oninput="window.recalcTransportBillingDom('modal', false)" class="w-full h-8 px-2 rounded border border-slate-300 bg-white font-bold text-slate-900 text-xs focus:border-sky-600 outline-none">
+                                    </td>
+                                    <td class="p-1.5 border-r border-slate-200">
+                                        <input type="text" inputmode="decimal" id="t_bill_modal_1_pocet" value="1" oninput="window.recalcTransportBillingDom('modal', false)" class="w-full h-8 px-1.5 rounded border border-slate-300 bg-white font-bold text-slate-900 text-xs text-right focus:border-sky-600 outline-none">
+                                    </td>
+                                    <td class="p-1.5 border-r border-slate-200 text-center font-semibold text-slate-600">ks</td>
+                                    <td class="p-1.5 border-r border-slate-200">
+                                        <input type="text" inputmode="decimal" id="t_bill_modal_1_cena" value="" placeholder="0" oninput="window.recalcTransportBillingDom('modal', false)" class="w-full h-8 px-2 rounded border border-slate-300 bg-white font-extrabold text-slate-900 text-xs text-right focus:border-sky-600 outline-none">
+                                    </td>
+                                    <td class="p-1.5 border-r border-slate-200">
+                                        <input type="text" inputmode="decimal" id="t_bill_modal_1_sleva" value="0" placeholder="0" oninput="window.recalcTransportBillingDom('modal', false)" class="w-full h-8 px-1.5 rounded border border-slate-300 bg-white font-bold text-slate-900 text-xs text-right focus:border-sky-600 outline-none">
+                                    </td>
+                                    <td class="px-2 py-1.5 border-r border-slate-200 text-right font-extrabold text-slate-900 whitespace-nowrap" id="t_bill_modal_1_zaklad">0 Kč</td>
+                                    <td class="p-1.5 border-r border-slate-200">
+                                        <select id="t_bill_modal_1_dph" onchange="window.recalcTransportBillingDom('modal', false)" class="w-full h-8 px-1 rounded border border-slate-300 bg-white font-bold text-slate-900 text-xs focus:border-sky-600 outline-none cursor-pointer">
+                                            <option value="21">21%</option>
+                                            <option value="12">12%</option>
+                                            <option value="0">0%</option>
+                                        </select>
+                                    </td>
+                                    <td class="px-2 py-1.5 border-r border-slate-200 text-right font-extrabold text-slate-900 whitespace-nowrap" id="t_bill_modal_1_celkem">0 Kč</td>
+                                    <td class="p-1.5 text-center">
+                                        <button type="button" onclick="window.clearTransportBillingRow('modal', 1, null)" class="text-red-600 hover:text-red-800 hover:underline font-extrabold text-[11px] px-1 py-1">Smazat</button>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div class="flex justify-end">
+                        <div class="bg-white border border-slate-300 rounded-xl px-3.5 py-2 min-w-[210px] shadow-xs space-y-0.5 text-right">
+                            <div class="flex justify-between items-center gap-4 text-xs">
+                                <span class="font-semibold text-slate-600">Základ:</span>
+                                <span id="t_bill_modal_tot_zaklad" class="font-extrabold text-slate-900">0 Kč</span>
+                            </div>
+                            <div class="flex justify-between items-center gap-4 text-xs">
+                                <span class="font-semibold text-slate-600">DPH:</span>
+                                <span id="t_bill_modal_tot_dph" class="font-extrabold text-slate-900">0 Kč</span>
+                            </div>
+                            <div class="border-t border-slate-200 my-1"></div>
+                            <div class="flex justify-between items-center gap-4 text-sm">
+                                <span class="font-black text-[#1D4ED8]">Celkem:</span>
+                                <span id="t_bill_modal_tot_celkem" class="font-black text-[#1D4ED8]">0 Kč</span>
+                            </div>
                         </div>
                     </div>
+
                     <div>
                         <label for="t_invoicingNote" class="block text-[11px] font-extrabold text-amber-950 mb-1">Poznámka k fakturaci</label>
-                        <input type="text" id="t_invoicingNote" class="erp-input font-semibold text-xs h-9 w-full bg-white border-amber-300 focus:border-amber-600" placeholder="Např. čekání 30 min, vícepráce, bez DPH...">
+                        <input type="text" id="t_invoicingNote" class="erp-input font-semibold text-xs h-9 w-full bg-white border-amber-300 focus:border-amber-600" placeholder="Např. čekání 30 min, vícepráce, fakturovat zvlášť...">
                     </div>
                 </div>
             </div>
@@ -3478,7 +3567,7 @@ try {
 
     <script>
     (function() {
-        const CURRENT_SW_VERSION = 501;
+        const CURRENT_SW_VERSION = 502;
         const CURRENT_SW_VERSION_NAME = CURRENT_SW_VERSION;
         const CURRENT_SW_RELEASE_DATE = "21.12.2026";
         const CURRENT_SW_RELEASE_DATE_SPACED = "21. 12. 2026";
@@ -11390,6 +11479,243 @@ try {
             }
         };
 
+        window.DEFAULT_TRANSPORT_BILLING_LABELS = ['Přeprava a manipulace', 'Ostatní'];
+
+        window.parseBillingNumJs = (raw) => {
+            const s = String(raw ?? '').trim().replace(/\s+/g, '').replace(',', '.');
+            if (!s) return 0;
+            const n = parseFloat(s);
+            return Number.isFinite(n) ? n : 0;
+        };
+
+        window.formatCzKcIntJs = (amount) => {
+            const rounded = Math.round(Number.isFinite(amount) ? amount : 0);
+            const sign = rounded < 0 ? '-' : '';
+            const absStr = String(Math.abs(rounded)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+            return `${sign}${absStr} Kč`;
+        };
+
+        window.defaultTransportBillingLinesJs = (legacyPrice = '') => {
+            const cleanLegacy = String(legacyPrice || '').trim();
+            return [
+                { text: 'Přeprava a manipulace', pocet: '1', mj: 'ks', cena: cleanLegacy, sleva: '0', dph: 21 },
+                { text: 'Ostatní', pocet: '1', mj: 'ks', cena: '', sleva: '0', dph: 21 }
+            ];
+        };
+
+        window.parseTransportBillingLinesJs = (t) => {
+            const rawJson = String(t?.billingItemsJson || t?.fakturacePolozkyJson || '').trim();
+            const legacyPrice = String(t?.transportPrice || t?.cenaPrepravy || '').trim();
+            const defaults = window.defaultTransportBillingLinesJs(legacyPrice);
+            if (!rawJson) return defaults;
+            try {
+                const parsed = JSON.parse(rawJson);
+                if (!Array.isArray(parsed) || parsed.length === 0) return defaults;
+                const result = [];
+                for (let i = 0; i < 2; i++) {
+                    const obj = parsed[i] || {};
+                    const fallbackLabel = window.DEFAULT_TRANSPORT_BILLING_LABELS[i] || 'Ostatní';
+                    const rawDph = parseInt(obj.dph, 10);
+                    result.push({
+                        text: String(obj.text ?? '').trim() || fallbackLabel,
+                        pocet: String(obj.pocet ?? '1').trim() || '1',
+                        mj: String(obj.mj ?? 'ks').trim() || 'ks',
+                        cena: String(obj.cena ?? '').trim(),
+                        sleva: String(obj.sleva ?? '0').trim() || '0',
+                        dph: [0, 12, 21].includes(rawDph) ? rawDph : 21
+                    });
+                }
+                return result;
+            } catch (e) {
+                return defaults;
+            }
+        };
+
+        window.calcTransportBillingLineJs = (line) => {
+            const qty = Math.max(0, window.parseBillingNumJs(line?.pocet));
+            const unitPrice = window.parseBillingNumJs(line?.cena);
+            const discountPct = Math.min(100, Math.max(0, window.parseBillingNumJs(line?.sleva)));
+            const dphPct = Math.max(0, Number(line?.dph ?? 21) || 0);
+            const zaklad = qty * unitPrice * (1 - discountPct / 100);
+            const dphAmount = zaklad * (dphPct / 100);
+            const celkem = zaklad + dphAmount;
+            return { zaklad, dphAmount, celkem };
+        };
+
+        window.calcTransportBillingTotalsJs = (lines) => {
+            let zaklad = 0;
+            let dphAmount = 0;
+            let celkem = 0;
+            (lines || []).forEach(line => {
+                const c = window.calcTransportBillingLineJs(line);
+                zaklad += c.zaklad;
+                dphAmount += c.dphAmount;
+                celkem += c.celkem;
+            });
+            return { zaklad, dphAmount, celkem };
+        };
+
+        window.readTransportBillingLinesFromDom = (domKey) => {
+            const lines = [];
+            for (let i = 0; i < 2; i++) {
+                const textEl = document.getElementById(`t_bill_${domKey}_${i}_text`);
+                const pocetEl = document.getElementById(`t_bill_${domKey}_${i}_pocet`);
+                const cenaEl = document.getElementById(`t_bill_${domKey}_${i}_cena`);
+                const slevaEl = document.getElementById(`t_bill_${domKey}_${i}_sleva`);
+                const dphEl = document.getElementById(`t_bill_${domKey}_${i}_dph`);
+                const rawDph = parseInt(dphEl ? dphEl.value : '21', 10);
+                lines.push({
+                    text: (textEl ? textEl.value : window.DEFAULT_TRANSPORT_BILLING_LABELS[i]).trim() || window.DEFAULT_TRANSPORT_BILLING_LABELS[i],
+                    pocet: (pocetEl ? pocetEl.value : '1').trim(),
+                    mj: 'ks',
+                    cena: (cenaEl ? cenaEl.value : '').trim(),
+                    sleva: (slevaEl ? slevaEl.value : '0').trim(),
+                    dph: [0, 12, 21].includes(rawDph) ? rawDph : 21
+                });
+            }
+            return lines;
+        };
+
+        window.recalcTransportBillingDom = (domKey, markDirty = false) => {
+            const lines = window.readTransportBillingLinesFromDom(domKey);
+            let totZ = 0, totD = 0, totC = 0;
+            lines.forEach((line, i) => {
+                const c = window.calcTransportBillingLineJs(line);
+                totZ += c.zaklad;
+                totD += c.dphAmount;
+                totC += c.celkem;
+                const zEl = document.getElementById(`t_bill_${domKey}_${i}_zaklad`);
+                const cEl = document.getElementById(`t_bill_${domKey}_${i}_celkem`);
+                if (zEl) zEl.textContent = window.formatCzKcIntJs(c.zaklad);
+                if (cEl) cEl.textContent = window.formatCzKcIntJs(c.celkem);
+            });
+            const tzEl = document.getElementById(`t_bill_${domKey}_tot_zaklad`);
+            const tdEl = document.getElementById(`t_bill_${domKey}_tot_dph`);
+            const tcEl = document.getElementById(`t_bill_${domKey}_tot_celkem`);
+            if (tzEl) tzEl.textContent = window.formatCzKcIntJs(totZ);
+            if (tdEl) tdEl.textContent = window.formatCzKcIntJs(totD);
+            if (tcEl) tcEl.textContent = window.formatCzKcIntJs(totC);
+            if (markDirty) window.markTransportBillingDirty(domKey);
+            return { lines, totals: { zaklad: totZ, dphAmount: totD, celkem: totC } };
+        };
+
+        window.populateTransportModalBilling = (t) => {
+            const lines = window.parseTransportBillingLinesJs(t);
+            lines.forEach((line, i) => {
+                const textEl = document.getElementById(`t_bill_modal_${i}_text`);
+                const pocetEl = document.getElementById(`t_bill_modal_${i}_pocet`);
+                const cenaEl = document.getElementById(`t_bill_modal_${i}_cena`);
+                const slevaEl = document.getElementById(`t_bill_modal_${i}_sleva`);
+                const dphEl = document.getElementById(`t_bill_modal_${i}_dph`);
+                if (textEl) textEl.value = line.text;
+                if (pocetEl) pocetEl.value = line.pocet;
+                if (cenaEl) cenaEl.value = line.cena;
+                if (slevaEl) slevaEl.value = line.sleva;
+                if (dphEl) dphEl.value = String(line.dph);
+            });
+            window.recalcTransportBillingDom('modal', false);
+        };
+
+        window.clearTransportBillingRow = (domKey, rowIdx, transportId = null) => {
+            const pocetEl = document.getElementById(`t_bill_${domKey}_${rowIdx}_pocet`);
+            const cenaEl = document.getElementById(`t_bill_${domKey}_${rowIdx}_cena`);
+            const slevaEl = document.getElementById(`t_bill_${domKey}_${rowIdx}_sleva`);
+            const dphEl = document.getElementById(`t_bill_${domKey}_${rowIdx}_dph`);
+            if (pocetEl) pocetEl.value = '1';
+            if (cenaEl) cenaEl.value = '';
+            if (slevaEl) slevaEl.value = '0';
+            if (dphEl) dphEl.value = '21';
+            window.recalcTransportBillingDom(domKey, Boolean(transportId));
+            if (transportId) {
+                window.saveTransportBillingInline(transportId, domKey, true);
+            }
+        };
+
+        window.buildTransportCardBillingHtml = (t, domKey, isCompactPc = false) => {
+            const escAttr = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+            const lines = window.parseTransportBillingLinesJs(t);
+            const totals = window.calcTransportBillingTotalsJs(lines);
+            const invNote = String(t?.invoicingNote || t?.poznamkaFakturace || '').trim();
+            const hasSavedData = lines.some(l => String(l.cena || '').trim() !== '') || invNote !== '';
+            const inputH = isCompactPc ? 'h-7 text-[11px]' : 'h-8 text-xs';
+            const btnH = isCompactPc ? 'h-7 text-[11px]' : 'h-9 text-xs';
+
+            const rowsHtml = lines.map((line, idx) => {
+                const calc = window.calcTransportBillingLineJs(line);
+                return `
+                    <div class="bg-white border border-slate-300 rounded-lg p-1.5 space-y-1 shadow-2xs">
+                        <div class="flex items-center gap-1.5">
+                            <input type="text" id="t_bill_${domKey}_${idx}_text" value="${escAttr(line.text)}" placeholder="${escAttr(window.DEFAULT_TRANSPORT_BILLING_LABELS[idx])}" oninput="window.recalcTransportBillingDom('${domKey}', true)" onblur="window.saveTransportBillingInline('${t.id}', '${domKey}', false)" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur();}" class="flex-1 min-w-0 ${inputH} px-2 rounded border border-slate-300 bg-slate-50/70 font-extrabold text-slate-900 focus:bg-white focus:border-amber-600 outline-none">
+                            <button type="button" id="t_bill_${domKey}_${idx}_clear" onclick="window.clearTransportBillingRow('${domKey}', ${idx}, '${t.id}')" class="px-1.5 ${inputH} rounded text-red-600 hover:bg-red-50 font-extrabold text-[10px] flex-shrink-0" title="Vymazat řádek">Smazat</button>
+                        </div>
+                        <div class="grid grid-cols-12 gap-1 items-end">
+                            <div class="col-span-2">
+                                <label for="t_bill_${domKey}_${idx}_pocet" class="block text-[9px] font-bold text-slate-500 leading-tight mb-0.5">Počet</label>
+                                <input type="text" inputmode="decimal" id="t_bill_${domKey}_${idx}_pocet" value="${escAttr(line.pocet)}" oninput="window.recalcTransportBillingDom('${domKey}', true)" onblur="window.saveTransportBillingInline('${t.id}', '${domKey}', false)" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur();}" class="w-full ${inputH} px-1 rounded border border-slate-300 bg-white font-bold text-slate-900 text-right focus:border-amber-600 outline-none">
+                            </div>
+                            <div class="col-span-4">
+                                <label for="t_bill_${domKey}_${idx}_cena" class="block text-[9px] font-bold text-slate-500 leading-tight mb-0.5">Cena bez DPH</label>
+                                <input type="text" inputmode="decimal" id="t_bill_${domKey}_${idx}_cena" value="${escAttr(line.cena)}" placeholder="0" oninput="window.recalcTransportBillingDom('${domKey}', true)" onblur="window.saveTransportBillingInline('${t.id}', '${domKey}', false)" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur();}" class="w-full ${inputH} px-1.5 rounded border border-amber-400 bg-white font-extrabold text-slate-900 text-right focus:border-amber-600 outline-none">
+                            </div>
+                            <div class="col-span-3">
+                                <label for="t_bill_${domKey}_${idx}_sleva" class="block text-[9px] font-bold text-slate-500 leading-tight mb-0.5">Sleva %</label>
+                                <input type="text" inputmode="decimal" id="t_bill_${domKey}_${idx}_sleva" value="${escAttr(line.sleva)}" placeholder="0" oninput="window.recalcTransportBillingDom('${domKey}', true)" onblur="window.saveTransportBillingInline('${t.id}', '${domKey}', false)" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur();}" class="w-full ${inputH} px-1.5 rounded border border-slate-300 bg-white font-bold text-slate-900 text-right focus:border-amber-600 outline-none">
+                            </div>
+                            <div class="col-span-3">
+                                <label for="t_bill_${domKey}_${idx}_dph" class="block text-[9px] font-bold text-slate-500 leading-tight mb-0.5">DPH</label>
+                                <select id="t_bill_${domKey}_${idx}_dph" onchange="window.recalcTransportBillingDom('${domKey}', true)" onblur="window.saveTransportBillingInline('${t.id}', '${domKey}', false)" class="w-full ${inputH} px-1 rounded border border-slate-300 bg-white font-bold text-slate-900 focus:border-amber-600 outline-none cursor-pointer">
+                                    <option value="21" ${Number(line.dph) === 21 ? 'selected' : ''}>21%</option>
+                                    <option value="12" ${Number(line.dph) === 12 ? 'selected' : ''}>12%</option>
+                                    <option value="0" ${Number(line.dph) === 0 ? 'selected' : ''}>0%</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="flex items-center justify-between text-[10px] pt-0.5 border-t border-slate-100">
+                            <span class="text-slate-600 font-semibold">Základ: <strong id="t_bill_${domKey}_${idx}_zaklad" class="text-slate-900">${window.formatCzKcIntJs(calc.zaklad)}</strong></span>
+                            <span class="text-slate-600 font-semibold">Celkem: <strong id="t_bill_${domKey}_${idx}_celkem" class="text-[#1D4ED8]">${window.formatCzKcIntJs(calc.celkem)}</strong></span>
+                        </div>
+                    </div>`;
+            }).join('');
+
+            return `
+                <div class="px-2.5 py-2 border-t-2 border-amber-400 bg-amber-50 space-y-1.5 flex-shrink-0" onclick="event.stopPropagation()">
+                    <div class="flex items-center justify-between gap-1">
+                        <span class="text-[10px] font-black text-amber-900 uppercase tracking-wide flex items-center gap-1">
+                            <span class="material-icons text-xs text-amber-700">receipt_long</span>
+                            CENA ZA PŘEPRAVU
+                        </span>
+                        <span id="t_card_billing_status_${domKey}" class="text-[10px] font-extrabold text-emerald-700">${hasSavedData ? '✓ Uloženo' : ''}</span>
+                    </div>
+                    <div class="space-y-1.5">
+                        ${rowsHtml}
+                    </div>
+                    <div class="flex justify-end">
+                        <div class="bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 min-w-[175px] shadow-2xs space-y-0.5">
+                            <div class="flex justify-between items-center gap-3 text-[11px]">
+                                <span class="font-semibold text-slate-600">Základ:</span>
+                                <span id="t_bill_${domKey}_tot_zaklad" class="font-extrabold text-slate-900">${window.formatCzKcIntJs(totals.zaklad)}</span>
+                            </div>
+                            <div class="flex justify-between items-center gap-3 text-[11px]">
+                                <span class="font-semibold text-slate-600">DPH:</span>
+                                <span id="t_bill_${domKey}_tot_dph" class="font-extrabold text-slate-900">${window.formatCzKcIntJs(totals.dphAmount)}</span>
+                            </div>
+                            <div class="border-t border-slate-200 my-0.5"></div>
+                            <div class="flex justify-between items-center gap-3 text-xs">
+                                <span class="font-black text-[#1D4ED8]">Celkem:</span>
+                                <span id="t_bill_${domKey}_tot_celkem" class="font-black text-[#1D4ED8]">${window.formatCzKcIntJs(totals.celkem)}</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div>
+                        <label for="t_card_invnote_${domKey}" class="block text-[10px] font-extrabold text-amber-950 mb-0.5">Poznámka k fakturaci</label>
+                        <input type="text" id="t_card_invnote_${domKey}" value="${escAttr(invNote)}" placeholder="Např. čekání, vícepráce, fakturovat zvlášť..." oninput="window.markTransportBillingDirty('${domKey}')" onblur="window.saveTransportBillingInline('${t.id}', '${domKey}', false)" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur();}" class="w-full ${inputH} px-2 rounded-lg border border-slate-300 bg-white font-semibold text-slate-900 focus:border-amber-600 outline-none">
+                    </div>
+                    <button type="button" id="t_card_billing_btn_${domKey}" onclick="window.saveTransportBillingInline('${t.id}', '${domKey}', true)" class="hidden w-full ${btnH} rounded-lg bg-amber-600 hover:bg-amber-700 active:scale-95 text-white font-black flex items-center justify-center gap-1 shadow">
+                        <span class="material-icons text-sm">check</span> ULOŽIT CENU A POZNÁMKU
+                    </button>
+                </div>`;
+        };
+
         window.markTransportBillingDirty = (domKey) => {
             const stEl = document.getElementById(`t_card_billing_status_${domKey}`);
             if (stEl) {
@@ -11407,20 +11733,26 @@ try {
                 try {
                     const t = (allTransports || []).find(x => String(x.id) === String(id));
                     if (!t) return;
-                    const priceInput = document.getElementById(`t_card_price_${domKey}`);
+                    const lines = window.readTransportBillingLinesFromDom(domKey);
+                    const totals = window.calcTransportBillingTotalsJs(lines);
+                    const billingJson = JSON.stringify(lines);
+                    const roundedTotal = Math.round(totals.celkem);
+                    const priceVal = roundedTotal > 0 ? String(roundedTotal) : '';
                     const noteInput = document.getElementById(`t_card_invnote_${domKey}`);
-                    const priceVal = (priceInput ? priceInput.value : (t.transportPrice || t.cenaPrepravy || '')).trim();
                     const noteVal = (noteInput ? noteInput.value : (t.invoicingNote || t.poznamkaFakturace || '')).trim();
+
+                    const prevJson = String(t.billingItemsJson || t.fakturacePolozkyJson || '').trim();
                     const prevPrice = String(t.transportPrice || t.cenaPrepravy || '').trim();
                     const prevNote = String(t.invoicingNote || t.poznamkaFakturace || '').trim();
-                    const changed = priceVal !== prevPrice || noteVal !== prevNote;
+                    const changed = billingJson !== prevJson || priceVal !== prevPrice || noteVal !== prevNote;
 
                     const stEl = document.getElementById(`t_card_billing_status_${domKey}`);
                     const btnEl = document.getElementById(`t_card_billing_btn_${domKey}`);
+                    const hasAnyData = lines.some(l => String(l.cena || '').trim() !== '') || noteVal !== '';
 
                     if (!changed) {
                         if (stEl) {
-                            stEl.textContent = (priceVal || noteVal) ? '✓ Uloženo' : '';
+                            stEl.textContent = hasAnyData ? '✓ Uloženo' : '';
                             stEl.className = 'text-[10px] font-extrabold text-emerald-700';
                         }
                         if (btnEl) btnEl.classList.add('hidden');
@@ -11430,6 +11762,8 @@ try {
 
                     const updated = {
                         ...t,
+                        billingItemsJson: billingJson,
+                        fakturacePolozkyJson: billingJson,
                         transportPrice: priceVal,
                         cenaPrepravy: priceVal,
                         invoicingNote: noteVal,
@@ -11442,7 +11776,7 @@ try {
                     } catch (e) {}
 
                     if (stEl) {
-                        stEl.textContent = (priceVal || noteVal) ? '✓ Uloženo' : '';
+                        stEl.textContent = hasAnyData ? '✓ Uloženo' : '';
                         stEl.className = 'text-[10px] font-extrabold text-emerald-700';
                     }
                     if (btnEl) btnEl.classList.add('hidden');
@@ -11454,16 +11788,16 @@ try {
 
             if (!fromButton) {
                 setTimeout(() => {
-                    const activeId = document.activeElement ? document.activeElement.id : '';
+                    const activeId = document.activeElement ? (document.activeElement.id || '') : '';
                     if (
-                        activeId === `t_card_price_${domKey}` ||
+                        activeId.startsWith(`t_bill_${domKey}_`) ||
                         activeId === `t_card_invnote_${domKey}` ||
                         activeId === `t_card_billing_btn_${domKey}`
                     ) {
                         return;
                     }
                     doSave();
-                }, 120);
+                }, 140);
             } else {
                 doSave();
             }
@@ -14298,34 +14632,8 @@ ${itemsXml}
                         const hasPoznamka = Boolean(iosPoznamka && iosPoznamka !== '—');
                         const iosInterni = (t.internalNote || t.interniPoznamka || '').trim();
                         const hasInterni = Boolean(iosInterni && iosInterni !== '—');
-                        const escAttr = (v) => String(v || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
                         const billingDomKey = `ios_${String(t.id || '').replace(/[^a-zA-Z0-9_-]/g, '_')}`;
-                        const iosCenaPrepravy = (t.transportPrice || t.cenaPrepravy || '').trim();
-                        const iosPoznamkaFakturace = (t.invoicingNote || t.poznamkaFakturace || '').trim();
-                        const iosHotovoBillingHtml = isAlreadyHotovo ? `
-                            <div class="px-2.5 py-2 border-t-2 border-amber-400 bg-amber-50 space-y-1.5" onclick="event.stopPropagation()">
-                                <div class="flex items-center justify-between">
-                                    <span class="text-[10px] font-black text-amber-900 uppercase tracking-wide flex items-center gap-1">
-                                        <span class="material-icons text-xs text-amber-700">receipt_long</span>
-                                        FAKTURACE PŘEPRAVY
-                                    </span>
-                                    <span id="t_card_billing_status_${billingDomKey}" class="text-[10px] font-extrabold text-emerald-700">${(iosCenaPrepravy || iosPoznamkaFakturace) ? '✓ Uloženo' : ''}</span>
-                                </div>
-                                <div>
-                                    <label for="t_card_price_${billingDomKey}" class="block text-[10px] font-extrabold text-amber-950 mb-0.5">Cena za přepravu</label>
-                                    <div class="relative flex items-center">
-                                        <input type="text" inputmode="decimal" id="t_card_price_${billingDomKey}" value="${escAttr(iosCenaPrepravy)}" placeholder="Zadejte cenu přepravy..." oninput="window.markTransportBillingDirty('${billingDomKey}')" onblur="window.saveTransportBillingInline('${t.id}', '${billingDomKey}', false)" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur();}" class="w-full h-9 pl-2.5 pr-9 rounded-lg border border-amber-400 bg-white font-extrabold text-slate-900 text-xs focus:border-amber-600 outline-none shadow-inner">
-                                        <span class="absolute right-2.5 text-xs font-black text-amber-800 pointer-events-none">Kč</span>
-                                    </div>
-                                </div>
-                                <div>
-                                    <label for="t_card_invnote_${billingDomKey}" class="block text-[10px] font-extrabold text-amber-950 mb-0.5">Poznámka k fakturaci</label>
-                                    <input type="text" id="t_card_invnote_${billingDomKey}" value="${escAttr(iosPoznamkaFakturace)}" placeholder="Např. čekání, vícepráce, bez DPH..." oninput="window.markTransportBillingDirty('${billingDomKey}')" onblur="window.saveTransportBillingInline('${t.id}', '${billingDomKey}', false)" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur();}" class="w-full h-9 px-2.5 rounded-lg border border-slate-300 bg-white font-semibold text-slate-900 text-xs focus:border-amber-600 outline-none shadow-inner">
-                                </div>
-                                <button type="button" id="t_card_billing_btn_${billingDomKey}" onclick="window.saveTransportBillingInline('${t.id}', '${billingDomKey}', true)" class="hidden w-full h-9 rounded-lg bg-amber-600 hover:bg-amber-700 active:scale-95 text-white font-black text-xs flex items-center justify-center gap-1 shadow">
-                                    <span class="material-icons text-sm">check</span> ULOŽIT CENU A POZNÁMKU
-                                </button>
-                            </div>` : '';
+                        const iosHotovoBillingHtml = isAlreadyHotovo ? window.buildTransportCardBillingHtml(t, billingDomKey, false) : '';
 
                         grid._add = `<div onclick="openPrepravaModal('${t.id}')" class="${cardCls} ios-preprava-card rounded-xl shadow-md overflow-hidden cursor-pointer flex flex-col justify-between">
                             <div>
@@ -14375,34 +14683,8 @@ ${itemsXml}
                     }
 
                     const isPcAlreadyHotovo = matchesAgendaStatusTabJs(t.status, 'HOTOVO');
-                    const escPcAttr = (v) => String(v || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
                     const pcBillingDomKey = `pc_${String(t.id || '').replace(/[^a-zA-Z0-9_-]/g, '_')}`;
-                    const pcCenaPrepravy = (t.transportPrice || t.cenaPrepravy || '').trim();
-                    const pcPoznamkaFakturace = (t.invoicingNote || t.poznamkaFakturace || '').trim();
-                    const pcHotovoBillingHtml = isPcAlreadyHotovo ? `
-                        <div class="px-2.5 py-2 border-t-2 border-amber-400 bg-amber-50 space-y-1.5 flex-shrink-0" onclick="event.stopPropagation()">
-                            <div class="flex items-center justify-between">
-                                <span class="text-[10px] font-black text-amber-900 uppercase tracking-wide flex items-center gap-1">
-                                    <span class="material-icons text-xs text-amber-700">receipt_long</span>
-                                    FAKTURACE PŘEPRAVY
-                                </span>
-                                <span id="t_card_billing_status_${pcBillingDomKey}" class="text-[10px] font-extrabold text-emerald-700">${(pcCenaPrepravy || pcPoznamkaFakturace) ? '✓ Uloženo' : ''}</span>
-                            </div>
-                            <div>
-                                <label for="t_card_price_${pcBillingDomKey}" class="block text-[10px] font-extrabold text-amber-950 mb-0.5">Cena za přepravu</label>
-                                <div class="relative flex items-center">
-                                    <input type="text" inputmode="decimal" id="t_card_price_${pcBillingDomKey}" value="${escPcAttr(pcCenaPrepravy)}" placeholder="Zadejte cenu přepravy..." oninput="window.markTransportBillingDirty('${pcBillingDomKey}')" onblur="window.saveTransportBillingInline('${t.id}', '${pcBillingDomKey}', false)" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur();}" class="w-full h-7 pl-2 pr-8 rounded border border-amber-400 bg-white font-extrabold text-slate-900 text-xs focus:border-amber-600 outline-none">
-                                    <span class="absolute right-2 text-[11px] font-black text-amber-800 pointer-events-none">Kč</span>
-                                </div>
-                            </div>
-                            <div>
-                                <label for="t_card_invnote_${pcBillingDomKey}" class="block text-[10px] font-extrabold text-amber-950 mb-0.5">Poznámka k fakturaci</label>
-                                <input type="text" id="t_card_invnote_${pcBillingDomKey}" value="${escPcAttr(pcPoznamkaFakturace)}" placeholder="Poznámka k fakturaci..." oninput="window.markTransportBillingDirty('${pcBillingDomKey}')" onblur="window.saveTransportBillingInline('${t.id}', '${pcBillingDomKey}', false)" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur();}" class="w-full h-7 px-2 rounded border border-slate-300 bg-white font-semibold text-slate-900 text-xs focus:border-amber-600 outline-none">
-                            </div>
-                            <button type="button" id="t_card_billing_btn_${pcBillingDomKey}" onclick="window.saveTransportBillingInline('${t.id}', '${pcBillingDomKey}', true)" class="hidden w-full h-7 rounded bg-amber-600 hover:bg-amber-700 text-white font-black text-[11px] flex items-center justify-center gap-1 shadow-sm">
-                                <span class="material-icons text-xs">check</span> ULOŽIT CENU A POZNÁMKU
-                            </button>
-                        </div>` : '';
+                    const pcHotovoBillingHtml = isPcAlreadyHotovo ? window.buildTransportCardBillingHtml(t, pcBillingDomKey, true) : '';
 
                     grid._add = `<div onclick="openPrepravaModal('${t.id}')" class="${cardCls} rounded-xl shadow-md overflow-hidden cursor-pointer flex flex-col justify-between transition-all hover:shadow-lg w-full self-start group" style="height: auto !important; min-height: 0 !important;">
                         <div>
@@ -24699,8 +24981,7 @@ Vrať STRIKTNĚ POUZE JEDEN JSON objekt (ne pole) s klíči: 'designation', 'typ
             document.getElementById('t_note').value = t?.note || '';
             const intNoteInput = document.getElementById('t_internalNote');
             if (intNoteInput) intNoteInput.value = t?.internalNote || t?.interniPoznamka || '';
-            const priceInput = document.getElementById('t_transportPrice');
-            if (priceInput) priceInput.value = t?.transportPrice || t?.cenaPrepravy || '';
+            window.populateTransportModalBilling(t);
             const invNoteInput = document.getElementById('t_invoicingNote');
             if (invNoteInput) invNoteInput.value = t?.invoicingNote || t?.poznamkaFakturace || '';
             document.getElementById('t_custCompany').value = t?.customerCompany || t?.company || '';
@@ -24749,7 +25030,11 @@ Vrať STRIKTNĚ POUZE JEDEN JSON objekt (ne pole) s klíči: 'designation', 'typ
             const isVraceniVal = document.getElementById('t_isVraceni')?.value === 'true';
             const addrLoc = document.getElementById('t_custAddress').value.trim();
             const intNoteVal = (document.getElementById('t_internalNote')?.value || '').trim();
-            const transportPriceVal = (document.getElementById('t_transportPrice')?.value || '').trim();
+            const modalBillingLines = window.readTransportBillingLinesFromDom('modal');
+            const modalBillingTotals = window.calcTransportBillingTotalsJs(modalBillingLines);
+            const billingItemsJsonVal = JSON.stringify(modalBillingLines);
+            const roundedModalTotal = Math.round(modalBillingTotals.celkem);
+            const transportPriceVal = roundedModalTotal > 0 ? String(roundedModalTotal) : '';
             const invoicingNoteVal = (document.getElementById('t_invoicingNote')?.value || '').trim();
 
             const rawSlots = {
@@ -24786,6 +25071,8 @@ Vrať STRIKTNĚ POUZE JEDEN JSON objekt (ne pole) s klíči: 'designation', 'typ
                 note: document.getElementById('t_note').value.trim(),
                 internalNote: intNoteVal,
                 interniPoznamka: intNoteVal,
+                billingItemsJson: billingItemsJsonVal,
+                fakturacePolozkyJson: billingItemsJsonVal,
                 transportPrice: transportPriceVal,
                 cenaPrepravy: transportPriceVal,
                 invoicingNote: invoicingNoteVal,
@@ -25798,7 +26085,7 @@ function buildShareTextSummary(type, id) {
     </script>
 
     <!-- ============================================================================ -->
-    <!-- MOBILNÍ APLIKACE PRO iPHONE — VÝHRADNĚ PRO ŘIDIČE (SEKCE PŘEPRAVA v501)      -->
+    <!-- MOBILNÍ APLIKACE PRO iPHONE — VÝHRADNĚ PRO ŘIDIČE (SEKCE PŘEPRAVA v502)      -->
     <!-- Zkrácená verze Přepravy: ostatní agendy jsou na iPhonu kompletně skryté.     -->
     <!-- ============================================================================ -->
     <style id="iphoneAppStyles">
@@ -26084,7 +26371,7 @@ function buildShareTextSummary(type, id) {
                     <span class="material-icons text-[#38BDF8] text-xl">speed</span>
                     <div>
                         <div class="font-black text-sm leading-tight text-white">Aktualizace</div>
-                        <div id="iosModalVersionBadge" class="text-[11px] text-[#94A3B8] font-bold">Přeprava • v 501</div>
+                        <div id="iosModalVersionBadge" class="text-[11px] text-[#94A3B8] font-bold">Přeprava • v 502</div>
                     </div>
                 </div>
                 <button type="button" onclick="closeIphoneInstallModal()" class="px-3 py-1.5 rounded-lg bg-[#334155] hover:bg-[#475569] text-white text-xs font-extrabold transition" title="Zavřít">
@@ -26126,7 +26413,7 @@ function buildShareTextSummary(type, id) {
 
                 <!-- Skrytý progress bar element pro zpětnou kompatibilitu -->
                 <div id="iosGhUpdateProgressBar" class="hidden"></div>
-                <div id="iosGhRemoteVerBadge" class="hidden">v 501</div>
+                <div id="iosGhRemoteVerBadge" class="hidden">v 502</div>
 
                 <!-- Stavový text pod tachometrem -->
                 <p id="iosGhUpdateStatusText" class="text-xs font-bold text-[#CBD5E1] min-h-[32px] flex items-center justify-center px-2">
@@ -26496,7 +26783,7 @@ function buildShareTextSummary(type, id) {
         };
 
         window.shareAndroidInstallWhatsApp = function() {
-            const ver = window.CURRENT_SW_VERSION_NAME || '501';
+            const ver = window.CURRENT_SW_VERSION_NAME || '502';
             const url = 'https://kont-premysl-sliva.github.io/Home_1/iphone/iphone.html?android=1&install=1';
             const txt = `Kontejnery Ostrava — Rychlá instalace mobilní aplikace pro Android přes prohlížeč Chrome bez APK (v ${ver}): ${url}`;
             window.open(`https://wa.me/?text=${encodeURIComponent(txt)}`, '_blank');
