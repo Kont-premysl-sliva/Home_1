@@ -1,0 +1,9 @@
+{
+  "platform": "ANDROID_VERZE",
+  "folder": "android/",
+  "applicationId": "com.aistudio.containerscanner.cxkqab",
+  "versionCode": 508,
+  "versionName": "508.0",
+  "releaseDate": "31.12.2026",
+  "apkPath": "android/Kontejnery_Ostrava_Android_v508.apk"
+}
