@@ -543,7 +543,7 @@ try {
             <!-- Verze aplikace a datum -->
             <div class="inline-flex items-center gap-1.5 bg-sky-950/80 border border-sky-400/40 text-sky-200 px-3 py-1 rounded-full text-xs font-black shadow-inner mb-4">
                 <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-                <span id="loginVersionDisplay">v 508 • 31.12.2026</span>
+                <span id="loginVersionDisplay">v 509 • 31.12.2026</span>
             </div>
 
             <!-- Přepínač PC vs Řidič -->
@@ -931,7 +931,7 @@ try {
                 <span>KONTEJNERY OSTRAVA - POHODA</span>
                 <span class="hidden" id="pohodaWindowTitleAgenda"></span>
                 <button type="button" onclick="window.handleHeaderUpdateClick()" class="cursor-pointer bg-[#0A2E6E] hover:bg-blue-900 text-white text-[10px] font-extrabold px-2 py-0.5 rounded shadow-sm border border-sky-300/50 flex items-center gap-1" title="Verze aplikace • Kliknutím zkontrolujete nebo ručně potvrdíte novou aktualizaci">
-                    <span id="headerVersionBadge">v 508 • 31.12.2026</span>
+                    <span id="headerVersionBadge">v 509 • 31.12.2026</span>
                     <span id="ghUpdateBadge" class="hidden bg-[#CC0000] text-yellow-200 text-[10px] px-1.5 py-0.5 rounded font-black animate-pulse flex items-center gap-0.5"><span class="material-icons text-[11px]">system_update_alt</span><span>NOVÁ</span></span>
                 </button>
             </h1>
@@ -3568,7 +3568,7 @@ try {
 
     <script>
     (function() {
-        const CURRENT_SW_VERSION = 508;
+        const CURRENT_SW_VERSION = 509;
         const CURRENT_SW_VERSION_NAME = CURRENT_SW_VERSION;
         const CURRENT_SW_RELEASE_DATE = "31.12.2026";
         const CURRENT_SW_RELEASE_DATE_SPACED = "31. 12. 2026";
@@ -8522,33 +8522,43 @@ try {
                             try {
                                 const parsed = JSON.parse(sJson);
                                 if (parsed && Array.isArray(parsed.items)) {
+                                    let maxAutoCard = parsed.items.reduce((mx, x) => {
+                                        const cn = Number(x?.cardNumber || 0);
+                                        return cn > mx ? cn : mx;
+                                    }, 0);
                                     parsed.items = parsed.items.map((it, idx) => {
+                                        const rawCardNo = Number(it?.cardNumber || 0);
+                                        const cardNumber = rawCardNo > 0 ? Math.floor(rawCardNo) : (maxAutoCard = Math.max(maxAutoCard + 1, idx + 1));
                                         const curD = String(it?.designation || '').trim();
                                         let nextD = curD;
                                         if (/^OB\s*0?700$/i.test(curD) && parsed.items.length === 38 && idx === 11) {
                                             nextD = 'OB 1101059';
-                                        } else if (window.normalizeContainerDesignationJs) {
-                                            const cand = window.normalizeContainerDesignationJs(curD, String(idx + 1).padStart(2, '0'));
-                                            if (!cand.startsWith('XXX') || !curD || curD.startsWith('XXX') || curD.startsWith('KONT')) {
+                                        } else if (curD && window.normalizeContainerDesignationJs) {
+                                            const cand = window.normalizeContainerDesignationJs(curD, String(cardNumber).padStart(2, '0'));
+                                            if (!cand.startsWith('XXX') || curD.startsWith('XXX') || curD.startsWith('KONT')) {
                                                 nextD = cand;
                                             }
                                         }
                                         const existingDesc = String(it?.description || '').trim();
                                         const enforcedColor = window.enforceOvlContainerColorJs
-                                            ? window.enforceOvlContainerColorJs(nextD, it?.color)
+                                            ? window.enforceOvlContainerColorJs(nextD || null, it?.color)
                                             : (it?.color || '');
                                         const nextDesc = existingDesc
                                             ? existingDesc
-                                            : (window.formatShortContainerDescJs ? window.formatShortContainerDescJs(enforcedColor, it?.type, '', nextD) : '');
+                                            : (window.formatShortContainerDescJs ? window.formatShortContainerDescJs(enforcedColor, it?.type, '', nextD || null) : '');
                                         return {
                                             ...it,
+                                            cardNumber,
                                             designation: nextD,
                                             color: enforcedColor,
                                             description: nextDesc,
                                             condition: String(it?.condition || it?.stav || '').trim()
                                         };
                                     });
-                                    updatedDesignations = parsed.items.map(it => it.designation).join(', ');
+                                    updatedDesignations = parsed.items.map((it, idx) => {
+                                        const d = String(it?.designation || '').trim();
+                                        return d || ('XXX ' + String(Number(it?.cardNumber || 0) > 0 ? Math.floor(Number(it.cardNumber)) : (idx + 1)).padStart(2, '0'));
+                                    }).join(', ');
                                     sJson = JSON.stringify(parsed);
                                 }
                             } catch (e) {}
@@ -16568,6 +16578,55 @@ ${itemsXml}
             el.innerText = count;
         };
 
+        window.ensureWebInventoryCardNumbers = (list = activeWebInventoryItems) => {
+            if (!Array.isArray(list)) return [];
+            const seenIds = new Set();
+            let maxCard = list.reduce((mx, x) => {
+                const n = Number(x?.cardNumber || 0);
+                return n > mx ? Math.floor(n) : mx;
+            }, 0);
+            for (let i = 0; i < list.length; i++) {
+                const it = list[i];
+                if (!it || typeof it !== 'object') continue;
+                let uid = String(it.id || '').trim();
+                if (!uid || seenIds.has(uid)) {
+                    uid = 'inv_item_' + Date.now() + '_' + i + '_' + Math.random().toString(36).slice(2, 6);
+                }
+                seenIds.add(uid);
+                it.id = uid;
+                const rawNo = Number(it.cardNumber || 0);
+                if (rawNo > 0) {
+                    it.cardNumber = Math.floor(rawNo);
+                } else {
+                    maxCard = Math.max(maxCard + 1, i + 1);
+                    it.cardNumber = maxCard;
+                }
+            }
+            return list;
+        };
+
+        window.getNextWebInventoryCardNumber = () => {
+            let maxNo = 0;
+            (activeWebInventoryItems || []).forEach((it, i) => {
+                const n = Number(it?.cardNumber || 0);
+                if (n > maxNo) maxNo = Math.floor(n);
+                else if (!n && (i + 1) > maxNo) maxNo = i + 1;
+            });
+            return maxNo + 1;
+        };
+
+        window.getWebInvItemDisplayNumber = (it, idx) => {
+            const n = Number(it?.cardNumber || 0);
+            return n > 0 ? Math.floor(n) : (idx + 1);
+        };
+
+        window.getWebInvItemFallbackDesig = (it, idx) => {
+            const d = String(it?.designation || '').trim();
+            if (d) return d;
+            const num = window.getWebInvItemDisplayNumber(it, idx);
+            return `XXX ${String(num).padStart(2, '0')}`;
+        };
+
         const _parsedInvSessionCache = new Map();
         function parseWebInventorySession(record) {
             const raw = String(record?.sessionDataJson || '').trim();
@@ -16584,32 +16643,50 @@ ${itemsXml}
             };
             const fallbackDate = record?.dateText || new Date(record?.timestamp || Date.now()).toLocaleDateString('cs-CZ');
             const fallbackDepo = record?.depo === 'Depo 2' ? 'Depo 2' : 'Depo 1';
-            const normalizeItemsList = (arr) => (Array.isArray(arr) ? arr : []).map((it, idx) => {
-                const curD = String(it?.designation || '').trim();
-                const hasExplicitVerify = typeof it?.designationVerified === 'boolean' || Boolean(it?.designationVerifyStatus);
-                let nextD = curD;
-                if (!hasExplicitVerify) {
-                    nextD = curD || `XXX ${String(idx + 1).padStart(2, '0')}`;
-                }
-                if (/^OB\s*0?700$/i.test(curD) && Array.isArray(arr) && arr.length === 38 && idx === 11) {
-                    nextD = 'OB 1101059';
-                } else if (nextD && window.normalizeContainerDesignationJs) {
-                    const cand = window.normalizeContainerDesignationJs(nextD, String(idx + 1).padStart(2, '0'));
-                    if (!cand.startsWith('XXX') || !curD || curD.startsWith('XXX') || curD.startsWith('KONT')) {
-                        nextD = cand;
+            const normalizeItemsList = (arr) => {
+                const srcArr = Array.isArray(arr) ? arr : [];
+                const seenIds = new Set();
+                let maxCard = srcArr.reduce((mx, x) => {
+                    const n = Number(x?.cardNumber || 0);
+                    return n > mx ? Math.floor(n) : mx;
+                }, 0);
+                return srcArr.map((it, idx) => {
+                    let uid = String(it?.id || '').trim();
+                    if (!uid || seenIds.has(uid)) {
+                        uid = 'inv_item_' + idx + '_' + Math.random().toString(36).slice(2, 8);
                     }
-                }
-                const legacyVerified = Boolean(nextD) && !/^(?:XXX|KONT)\b/i.test(nextD);
-                return {
-                    ...it,
-                    designation: nextD,
-                    condition: String(it?.condition || it?.stav || '').trim(),
-                    designationVerified: typeof it?.designationVerified === 'boolean' ? it.designationVerified : legacyVerified,
-                    designationVerifyStatus: String(it?.designationVerifyStatus || (legacyVerified ? 'legacy' : '')),
-                    designationCandidates: Array.isArray(it?.designationCandidates) ? it.designationCandidates : [],
-                    verifyPhaseMessage: String(it?.verifyPhaseMessage || '')
-                };
-            });
+                    seenIds.add(uid);
+                    const rawCard = Number(it?.cardNumber || 0);
+                    const cardNumber = rawCard > 0 ? Math.floor(rawCard) : (maxCard = Math.max(maxCard + 1, idx + 1));
+
+                    const curD = String(it?.designation || '').trim();
+                    const hasExplicitVerify = typeof it?.designationVerified === 'boolean' || Boolean(it?.designationVerifyStatus);
+                    let nextD = curD;
+                    if (!hasExplicitVerify) {
+                        nextD = curD || `XXX ${String(cardNumber).padStart(2, '0')}`;
+                    }
+                    if (/^OB\s*0?700$/i.test(curD) && srcArr.length === 38 && idx === 11) {
+                        nextD = 'OB 1101059';
+                    } else if (nextD && window.normalizeContainerDesignationJs) {
+                        const cand = window.normalizeContainerDesignationJs(nextD, String(cardNumber).padStart(2, '0'));
+                        if (!cand.startsWith('XXX') || !curD || curD.startsWith('XXX') || curD.startsWith('KONT')) {
+                            nextD = cand;
+                        }
+                    }
+                    const legacyVerified = Boolean(nextD) && !/^(?:XXX|KONT)\b/i.test(nextD);
+                    return {
+                        ...it,
+                        id: uid,
+                        cardNumber,
+                        designation: nextD,
+                        condition: String(it?.condition || it?.stav || '').trim(),
+                        designationVerified: typeof it?.designationVerified === 'boolean' ? it.designationVerified : legacyVerified,
+                        designationVerifyStatus: String(it?.designationVerifyStatus || (legacyVerified ? 'legacy' : '')),
+                        designationCandidates: Array.isArray(it?.designationCandidates) ? it.designationCandidates : [],
+                        verifyPhaseMessage: String(it?.verifyPhaseMessage || '')
+                    };
+                });
+            };
             if (raw) {
                 try {
                     const parsed = JSON.parse(raw);
@@ -16641,11 +16718,13 @@ ${itemsXml}
                 lokalita: record?.lokalita || getDefaultLokalitaForDepo(fallbackDepo),
                 summaryNote: record?.summaryNote || '',
                 items: desList.map((d, idx) => {
+                    const cardNumber = idx + 1;
                     const normD = window.normalizeContainerDesignationJs
-                        ? window.normalizeContainerDesignationJs(d, String(idx + 1).padStart(2, '0'))
+                        ? window.normalizeContainerDesignationJs(d, String(cardNumber).padStart(2, '0'))
                         : d;
                     return {
-                        id: 'item_' + Math.random().toString(36).slice(2, 9),
+                        id: 'item_' + cardNumber + '_' + Math.random().toString(36).slice(2, 9),
+                        cardNumber,
                         designation: normD,
                         type: "Lodní 20' DV",
                         color: '',
@@ -16662,7 +16741,7 @@ ${itemsXml}
             if (!items || !items.length) {
                 return `K datu ${dateText} zatím nejsou nahrány žádné fotografie kontejnerů.`;
             }
-            const names = items.map((it, idx) => (it.designation || '').trim() || `XXX ${String(idx + 1).padStart(2, '0')}`);
+            const names = items.map((it, idx) => window.getWebInvItemFallbackDesig(it, idx));
             const byTypeMap = {};
             const byColorMap = {};
             items.forEach(it => {
@@ -16755,32 +16834,42 @@ ${itemsXml}
             if (lokEl && lokEl.value.trim()) activeWebInventoryLokalita = lokEl.value.trim();
 
             if (!Array.isArray(activeWebInventoryItems)) return;
+            const resolveDomItem = (el, attrName) => {
+                const itemId = el.getAttribute('data-inv-item-id');
+                if (itemId) {
+                    const byId = activeWebInventoryItems.find(x => x && x.id === itemId);
+                    if (byId) return byId;
+                }
+                const idx = parseInt(el.getAttribute(attrName), 10);
+                return (!isNaN(idx) && activeWebInventoryItems[idx]) ? activeWebInventoryItems[idx] : null;
+            };
             document.querySelectorAll('[data-inv-desig-idx]').forEach((inp) => {
-                const idx = parseInt(inp.getAttribute('data-inv-desig-idx'), 10);
-                if (!isNaN(idx) && activeWebInventoryItems[idx]) {
+                const item = resolveDomItem(inp, 'data-inv-desig-idx');
+                if (item) {
                     let val = String(inp.value || '').trim();
                     if (val && window.formatContainerDesignationWithHyphen) {
                         val = window.formatContainerDesignationWithHyphen(val) || val;
                     }
-                    activeWebInventoryItems[idx].designation = val;
+                    item.designation = val;
                 }
             });
             document.querySelectorAll('[data-inv-desc-idx]').forEach((ta) => {
-                const idx = parseInt(ta.getAttribute('data-inv-desc-idx'), 10);
-                if (!isNaN(idx) && activeWebInventoryItems[idx]) {
-                    activeWebInventoryItems[idx].description = String(ta.value || '').trim();
+                const item = resolveDomItem(ta, 'data-inv-desc-idx');
+                if (item) {
+                    item.description = String(ta.value || '').trim();
                 }
             });
             document.querySelectorAll('[data-inv-cond-idx]').forEach((inp) => {
-                const idx = parseInt(inp.getAttribute('data-inv-cond-idx'), 10);
-                if (!isNaN(idx) && activeWebInventoryItems[idx]) {
-                    activeWebInventoryItems[idx].condition = String(inp.value || '').trim();
+                const item = resolveDomItem(inp, 'data-inv-cond-idx');
+                if (item) {
+                    item.condition = String(inp.value || '').trim();
                 }
             });
         };
 
         window.saveCurrentWebInventory = (silent = false) => {
             window.flushActiveWebInventoryDomEdits();
+            window.ensureWebInventoryCardNumbers(activeWebInventoryItems);
 
             const nowStr = new Date().toLocaleDateString('cs-CZ') + ' ' + new Date().toLocaleTimeString('cs-CZ', { hour: '2-digit', minute: '2-digit' });
             if (!activeWebInventoryDate || !activeWebInventoryDate.includes(':')) {
@@ -16795,7 +16884,7 @@ ${itemsXml}
             activeWebInventoryDepo = depo;
             activeWebInventoryLokalita = lokalita;
 
-            const designations = activeWebInventoryItems.map((it, idx) => (it.designation || '').trim() || `XXX ${String(idx + 1).padStart(2, '0')}`).join(', ');
+            const designations = activeWebInventoryItems.map((it, idx) => window.getWebInvItemFallbackDesig(it, idx)).join(', ');
             const summaryNote = buildWebConciseInventorySummary(activeWebInventoryDate, activeWebInventoryItems);
             const sessionDataJson = JSON.stringify({
                 dateText: activeWebInventoryDate,
@@ -16879,6 +16968,7 @@ ${itemsXml}
             const it = activeWebInventoryItems[idx];
             if (!it || !cand) return;
             window.flushActiveWebInventoryDomEdits();
+            window.ensureWebInventoryCardNumbers(activeWebInventoryItems);
             const chosen = window.formatContainerDesignationWithHyphen ? (window.formatContainerDesignationWithHyphen(cand) || cand) : cand;
             it.designation = chosen;
             it.designationVerified = true;
@@ -16894,13 +16984,22 @@ ${itemsXml}
             }
             saveCurrentWebInventory(true);
             renderCurrentView();
-            showToast(`✅ Vybráno označení kontejneru #${idx + 1}: ${chosen}`);
+            const cardNo = window.getWebInvItemDisplayNumber(it, idx);
+            showToast(`✅ Vybráno označení kontejneru #${cardNo}: ${chosen}`);
         };
 
-        window.removeWebInventoryItem = (idx) => {
-            if (!activeWebInventoryItems[idx]) return;
+        window.removeWebInventoryItem = (idxOrId) => {
             window.flushActiveWebInventoryDomEdits();
-            activeWebInventoryItems.splice(idx, 1);
+            window.ensureWebInventoryCardNumbers(activeWebInventoryItems);
+            let targetIdx = -1;
+            if (typeof idxOrId === 'string') {
+                targetIdx = activeWebInventoryItems.findIndex(x => x && x.id === idxOrId);
+            }
+            if (targetIdx < 0 && typeof idxOrId === 'number' && activeWebInventoryItems[idxOrId]) {
+                targetIdx = idxOrId;
+            }
+            if (targetIdx < 0 || !activeWebInventoryItems[targetIdx]) return;
+            activeWebInventoryItems.splice(targetIdx, 1);
             if (activeWebInventoryId) {
                 saveCurrentWebInventory(true);
             }
@@ -16921,13 +17020,16 @@ ${itemsXml}
             const file = inputEl?.files?.[0];
             if (!file) return;
             window.flushActiveWebInventoryDomEdits();
+            window.ensureWebInventoryCardNumbers(activeWebInventoryItems);
             const targetIdx = (typeof pendingSingleInventuraCardIdx === 'number' && pendingSingleInventuraCardIdx >= 0 && pendingSingleInventuraCardIdx < activeWebInventoryItems.length)
                 ? pendingSingleInventuraCardIdx
                 : null;
             pendingSingleInventuraCardIdx = null;
 
             isAnalyzingWebInventory = true;
-            const seqNum = targetIdx !== null ? (targetIdx + 1) : (activeWebInventoryItems.length + 1);
+            const seqNum = targetIdx !== null
+                ? window.getWebInvItemDisplayNumber(activeWebInventoryItems[targetIdx], targetIdx)
+                : window.getNextWebInventoryCardNumber();
             webInventoryProgressText = `Kontejner #${seqNum} (${file.name}): Fáze 1/2 — Analýza fotografie a 1. AI čtení…`;
             renderCurrentView();
 
@@ -16976,6 +17078,7 @@ ${itemsXml}
                     const designationBox = Array.isArray(d.designationBox) ? d.designationBox : null;
 
                     const itemPayload = {
+                        cardNumber: seqNum,
                         designation: finalDesig,
                         type,
                         color,
@@ -16999,7 +17102,7 @@ ${itemsXml}
                         };
                     } else {
                         activeWebInventoryItems.push({
-                            id: 'inv_item_' + Date.now() + '_single',
+                            id: 'inv_item_' + Date.now() + '_single_' + Math.random().toString(36).slice(2, 5),
                             ...itemPayload
                         });
                     }
@@ -17021,10 +17124,12 @@ ${itemsXml}
 
         window.addSingleManualWebInventoryContainer = () => {
             window.flushActiveWebInventoryDomEdits();
-            const seqNum = activeWebInventoryItems.length + 1;
+            window.ensureWebInventoryCardNumbers(activeWebInventoryItems);
+            const seqNum = window.getNextWebInventoryCardNumber();
             const newIdx = activeWebInventoryItems.length;
             activeWebInventoryItems.push({
-                id: 'inv_item_' + Date.now() + '_manual',
+                id: 'inv_item_' + Date.now() + '_manual_' + Math.random().toString(36).slice(2, 5),
+                cardNumber: seqNum,
                 designation: '',
                 type: "Lodní 20' DV",
                 color: 'Modrý',
@@ -17048,15 +17153,17 @@ ${itemsXml}
 
         window.reanalyzeSingleWebInventoryItem = async (idx) => {
             window.flushActiveWebInventoryDomEdits();
+            window.ensureWebInventoryCardNumbers(activeWebInventoryItems);
             const it = activeWebInventoryItems[idx];
             if (!it) return;
             if (!it.imageUri) {
                 window.triggerAddSingleContainerPhotoToWebInventory(idx);
                 return;
             }
-            const seqHint = String(idx + 1).padStart(2, '0');
+            const cardNo = window.getWebInvItemDisplayNumber(it, idx);
+            const seqHint = String(cardNo).padStart(2, '0');
             isAnalyzingWebInventory = true;
-            webInventoryProgressText = `Kontejner #${idx + 1}: Fáze 1/2 — 1. AI čtení označení…`;
+            webInventoryProgressText = `Kontejner #${cardNo}: Fáze 1/2 — 1. AI čtení označení…`;
             renderCurrentView();
             try {
                 const extractedRes = await window.extractDataFromPhotoAsync(it.imageUri, 'container', seqHint, (phase) => {
@@ -17106,11 +17213,11 @@ ${itemsXml}
                 }
                 saveCurrentWebInventory(true);
                 if (!it.designationVerified) {
-                    showToast(`⚠️ #${idx + 1}: ${it.verifyPhaseMessage}`);
+                    showToast(`⚠️ #${cardNo}: ${it.verifyPhaseMessage}`);
                 } else if (aiStatus !== 'ok') {
-                    showToast(`⚠️ #${idx + 1} (${it.designation}): ${aiMessage}`);
+                    showToast(`⚠️ #${cardNo} (${it.designation}): ${aiMessage}`);
                 } else {
-                    showToast(`✅ Ověřeno označení kontejneru #${idx + 1}: ${it.designation}`);
+                    showToast(`✅ Ověřeno označení kontejneru #${cardNo}: ${it.designation}`);
                 }
             } catch (e) {}
             isAnalyzingWebInventory = false;
@@ -17143,8 +17250,8 @@ ${itemsXml}
             const depo = activeWebInventoryDepo === 'Depo 2' ? 'Depo 2' : 'Depo 1';
             const status = depo === 'Depo 2' ? 'DEPO 02' : 'DEPO 01';
             activeWebInventoryItems.forEach((it, idx) => {
-                const des = (it.designation || '').trim() || `XXX ${String(idx + 1).padStart(2, '0')}`;
-                const cid = 'c_inv_' + Date.now() + '_' + idx;
+                const des = window.getWebInvItemFallbackDesig(it, idx);
+                const cid = 'c_inv_' + Date.now() + '_' + window.getWebInvItemDisplayNumber(it, idx);
                 const enforcedColor = window.enforceOvlContainerColorJs
                     ? window.enforceOvlContainerColorJs(des, it.color || '')
                     : (it.color || '');
@@ -17230,10 +17337,11 @@ ${itemsXml}
             };
 
             const rowsHtml = items.map((it, idx) => {
+                const cardNo = window.getWebInvItemDisplayNumber(it, idx);
                 const rawItemDesig = String(it?.designation || '').trim();
                 const desig = (rawItemDesig && window.formatContainerDesignationWithHyphen
                     ? window.formatContainerDesignationWithHyphen(rawItemDesig)
-                    : rawItemDesig) || `XXX ${String(idx + 1).padStart(2, '0')}`;
+                    : rawItemDesig) || `XXX ${String(cardNo).padStart(2, '0')}`;
                 const cleanType = determineCleanType(it.type, it.description, desig);
                 const rawCond = String(it?.condition || it?.stav || '').trim();
                 const statusHtml = rawCond
@@ -17241,7 +17349,7 @@ ${itemsXml}
                     : determineStatus(it.description);
                 return `
                     <tr style="border-bottom:1px solid #EBEFF0;">
-                        <td style="padding:8px 10px;font-size:13px;color:#475569;">${idx + 1}</td>
+                        <td style="padding:8px 10px;font-size:13px;color:#475569;">${cardNo}</td>
                         <td style="padding:8px 10px;font-size:13px;color:#334155;">${cleanType}</td>
                         <td style="padding:8px 10px;font-size:13px;font-weight:bold;color:#0F172A;font-family:sans-serif;white-space:nowrap;">${desig}</td>
                         <td style="padding:8px 10px;font-size:13px;">${statusHtml}</td>
@@ -17475,9 +17583,11 @@ ${itemsXml}
             const files = Array.from(inputEl?.files || []);
             if (!files.length) return;
             window.flushActiveWebInventoryDomEdits();
+            window.ensureWebInventoryCardNumbers(activeWebInventoryItems);
 
             isAnalyzingWebInventory = true;
             const startIdx = activeWebInventoryItems.length;
+            let nextCardNo = window.getNextWebInventoryCardNumber();
             // Process strictly one by one: load 1 photo -> 2-phase AI consensus (+ tie-breaker) -> update state & view -> next photo
             for (let i = 0; i < files.length; i++) {
                 const file = files[i];
@@ -17491,7 +17601,7 @@ ${itemsXml}
                     reader.readAsDataURL(file);
                 });
                 if (!rawUrl) continue;
-                const seqNum = startIdx + i + 1;
+                const seqNum = nextCardNo++;
                 const fileHint = file.name || String(seqNum).padStart(2, '0');
                 const extractedRes = await window.extractDataFromPhotoAsync(rawUrl, 'container', fileHint, (phase) => {
                     webInventoryProgressText = `Fotografie ${i + 1} z ${files.length} (${file.name}): ${phase}`;
@@ -17529,7 +17639,8 @@ ${itemsXml}
                 const designationBox = Array.isArray(d.designationBox) ? d.designationBox : null;
 
                 activeWebInventoryItems.push({
-                    id: 'inv_item_' + Date.now() + '_' + i,
+                    id: 'inv_item_' + Date.now() + '_' + i + '_' + Math.random().toString(36).slice(2, 5),
+                    cardNumber: seqNum,
                     designation: finalDesig,
                     type,
                     color,
@@ -17566,6 +17677,7 @@ ${itemsXml}
 
         window.reanalyzeWebInventoryPhotos = async () => {
             window.flushActiveWebInventoryDomEdits();
+            window.ensureWebInventoryCardNumbers(activeWebInventoryItems);
             if (!activeWebInventoryItems || !activeWebInventoryItems.length) {
                 showToast('V inventuře zatím nejsou žádné fotografie ke čtení.');
                 return;
@@ -17576,8 +17688,9 @@ ${itemsXml}
             for (let i = 0; i < activeWebInventoryItems.length; i++) {
                 const it = activeWebInventoryItems[i];
                 if (!it || !it.imageUri) continue;
-                const seqHint = String(i + 1).padStart(2, '0');
-                webInventoryProgressText = `Fotografie ${i + 1} z ${activeWebInventoryItems.length}: Fáze 1/2 — 1. AI čtení…`;
+                const cardNo = window.getWebInvItemDisplayNumber(it, i);
+                const seqHint = String(cardNo).padStart(2, '0');
+                webInventoryProgressText = `Kontejner #${cardNo} (${i + 1} z ${activeWebInventoryItems.length}): Fáze 1/2 — 1. AI čtení…`;
                 renderCurrentView();
                 try {
                     const extractedRes = await window.extractDataFromPhotoAsync(it.imageUri, 'container', seqHint, (phase) => {
@@ -17926,8 +18039,8 @@ ${itemsXml}
             }).sort((a, b) => Number(b.timestamp || 0) - Number(a.timestamp || 0));
 
             const nowStr = new Date().toLocaleDateString('cs-CZ') + ' ' + new Date().toLocaleTimeString('cs-CZ', { hour: '2-digit', minute: '2-digit' });
-            const items = activeWebInventoryItems || [];
-            const allNames = items.map((it, idx) => (it.designation || '').trim() || `XXX ${String(idx + 1).padStart(2, '0')}`);
+            const items = window.ensureWebInventoryCardNumbers(activeWebInventoryItems || []);
+            const allNames = items.map((it, idx) => window.getWebInvItemFallbackDesig(it, idx));
             const autoSummary = buildWebConciseInventorySummary(activeWebInventoryDate, items);
             const aiCfg = window.getPcAiConfigStatus ? window.getPcAiConfigStatus() : { configured: false, label: 'Nastavit AI' };
 
@@ -18035,6 +18148,8 @@ ${itemsXml}
 
                             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                                 ${items.map((it, idx) => {
+                                    const cardNum = window.getWebInvItemDisplayNumber(it, idx);
+                                    const safeItemId = String(it.id || ('inv_idx_' + idx)).replace(/'/g, "\\'").replace(/"/g, '&quot;');
                                     const condVal = String(it.condition || it.stav || '').trim();
                                     const showAiWarn = !condVal && (it.aiStatus === 'unavailable' || it.aiStatus === 'error');
                                     const warnTxt = String(it.aiMessage || 'AI není připojena — stav doplňte ručně').replace(/</g, '&lt;');
@@ -18048,9 +18163,9 @@ ${itemsXml}
                                         ? `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-100 text-emerald-800 border border-emerald-300 whitespace-nowrap">${vStatus === 'verified_2of3' ? '✓ 2 z 3 AI' : (vStatus === 'manual' || vStatus === 'manual_picked' ? '✓ Ručně' : '✓ 2× AI ověřeno')}</span>`
                                         : `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-100 text-amber-900 border border-amber-400 whitespace-nowrap">⚠ AI se neshodla</span>`;
                                     return `
-                                    <div class="bg-white border-2 ${isUnverifiedBlank ? 'border-amber-500 ring-1 ring-amber-200' : 'border-slate-300'} rounded-2xl p-4 flex gap-4 items-stretch shadow-sm hover:border-teal-500 transition">
+                                    <div data-inv-card-id="${safeItemId}" class="bg-white border-2 ${isUnverifiedBlank ? 'border-amber-500 ring-1 ring-amber-200' : 'border-slate-300'} rounded-2xl p-4 flex gap-4 items-stretch shadow-sm hover:border-teal-500 transition">
                                         <div class="relative flex-shrink-0 bg-slate-900 rounded-xl overflow-hidden border-2 border-slate-300 shadow-inner" style="width: 188px; height: 154px;">
-                                            <span class="absolute top-1.5 left-1.5 z-10 bg-slate-900/80 text-white text-[11px] font-black px-2 py-0.5 rounded-md shadow">#${idx + 1}</span>
+                                            <span class="absolute top-1.5 left-1.5 z-10 bg-slate-900/80 text-white text-[11px] font-black px-2 py-0.5 rounded-md shadow">#${cardNum}</span>
                                             ${it.imageUri
                                                 ? `<img src="${it.imageUri}" loading="lazy" decoding="async" class="w-full h-full object-cover cursor-pointer hover:opacity-95 transition" style="${window.getInventuraThumbFocusStyle ? window.getInventuraThumbFocusStyle(it) : 'object-position: 78% 18%; transform: scale(1.32); transform-origin: 78% 18%;'}" alt="Foto ${curDesig}" title="Kliknutím rozbalíte a zvětšíte fotografii kontejneru" onclick="openInventuraPhotoEditor(${idx})">`
                                                 : `<div onclick="triggerAddSingleContainerPhotoToWebInventory(${idx})" class="w-full h-full flex flex-col items-center justify-center text-xs text-slate-200 cursor-pointer hover:bg-slate-800 gap-1 p-2 text-center"><span class="material-icons text-2xl text-amber-400">add_a_photo</span><span class="font-bold">${it._hasPhoto ? 'Načíst fotografii z cloudu / doplnit' : 'Klikněte pro nahrání a načtení fotky'}</span></div>`
@@ -18058,7 +18173,7 @@ ${itemsXml}
                                         </div>
                                         <div class="flex-1 min-w-0 flex flex-col justify-between space-y-2">
                                             <div class="flex items-center gap-2">
-                                                <input type="text" data-inv-desig-idx="${idx}" value="${curDesig.replace(/"/g, '&quot;')}" oninput="updateWebInventoryItemFieldLive(${idx}, 'designation', this.value)" onchange="updateWebInventoryItemField(${idx}, 'designation', this.value)" placeholder="${isUnverifiedBlank ? '⚠ Prázdné — AI se neshodla (doplňte)' : 'CMAU 585181-5 / OVLU 251501-9'}" class="flex-1 font-mono font-black text-base md:text-lg ${isUnverifiedBlank ? 'text-amber-950 bg-amber-50 border-amber-500' : 'text-slate-900 border-slate-300'} border-2 focus:border-teal-600 rounded-lg px-3 py-1.5 shadow-sm">
+                                                <input type="text" data-inv-item-id="${safeItemId}" data-inv-desig-idx="${idx}" value="${curDesig.replace(/"/g, '&quot;')}" oninput="updateWebInventoryItemFieldLive(${idx}, 'designation', this.value)" onchange="updateWebInventoryItemField(${idx}, 'designation', this.value)" placeholder="${isUnverifiedBlank ? '⚠ Prázdné — AI se neshodla (doplňte)' : 'CMAU 585181-5 / OVLU 251501-9'}" class="flex-1 font-mono font-black text-base md:text-lg ${isUnverifiedBlank ? 'text-amber-950 bg-amber-50 border-amber-500' : 'text-slate-900 border-slate-300'} border-2 focus:border-teal-600 rounded-lg px-3 py-1.5 shadow-sm">
                                                 ${verifyBadge}
                                                 <button type="button" onclick="reanalyzeSingleWebInventoryItem(${idx})" title="Načíst / znovu vyčíst označení tohoto kontejneru z fotky (2× AI kontrola)" class="bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-300 px-2.5 py-1.5 rounded-lg text-xs font-black shadow-sm flex items-center gap-1 whitespace-nowrap">
                                                     <span class="material-icons text-sm">document_scanner</span> Načíst
@@ -18082,7 +18197,7 @@ ${itemsXml}
                                                 </div>
                                             ` : ''}
                                             <div>
-                                                <input type="text" data-inv-cond-idx="${idx}" value="${condVal.replace(/"/g, '&quot;')}" oninput="updateWebInventoryItemFieldLive(${idx}, 'condition', this.value)" onchange="updateWebInventoryItemField(${idx}, 'condition', this.value)" placeholder="Stav (vady a patro: např. Rezavý rám, spodní patro)" class="w-full text-xs font-extrabold text-amber-950 bg-amber-50/70 border ${showAiWarn ? 'border-amber-500 ring-1 ring-amber-300' : 'border-amber-300'} focus:border-amber-500 rounded-lg px-2.5 py-1.5 shadow-sm">
+                                                <input type="text" data-inv-item-id="${safeItemId}" data-inv-cond-idx="${idx}" value="${condVal.replace(/"/g, '&quot;')}" oninput="updateWebInventoryItemFieldLive(${idx}, 'condition', this.value)" onchange="updateWebInventoryItemField(${idx}, 'condition', this.value)" placeholder="Stav (vady a patro: např. Rezavý rám, spodní patro)" class="w-full text-xs font-extrabold text-amber-950 bg-amber-50/70 border ${showAiWarn ? 'border-amber-500 ring-1 ring-amber-300' : 'border-amber-300'} focus:border-amber-500 rounded-lg px-2.5 py-1.5 shadow-sm">
                                                 ${showAiWarn ? `
                                                     <div class="mt-1 flex items-center justify-between gap-2 bg-amber-100/90 border border-amber-300 rounded-md px-2 py-1 text-[11px] font-bold text-amber-950">
                                                         <span class="truncate">⚠️ ${warnTxt}</span>
@@ -18091,8 +18206,8 @@ ${itemsXml}
                                                 ` : ''}
                                             </div>
                                             <div class="flex items-stretch gap-2 flex-1">
-                                                <textarea rows="2" data-inv-desc-idx="${idx}" style="resize:none; line-height:1.25rem; min-height:3.2rem;" oninput="updateWebInventoryItemFieldLive(${idx}, 'description', this.value)" onchange="updateWebInventoryItemField(${idx}, 'description', this.value)" placeholder="Obytný, Zelený rám, Bílé stěny, 2x okno" class="flex-1 text-xs md:text-sm font-bold text-slate-800 bg-slate-50 border border-slate-300 rounded-lg p-2 shadow-sm">${String(it.description || '').replace(/</g, '&lt;')}</textarea>
-                                                <button type="button" onclick="removeWebInventoryItem(${idx})" title="Odebrat kontejner z inventury" class="bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 px-3 py-2 rounded-lg text-sm font-black shadow-sm flex items-center justify-center">✕</button>
+                                                <textarea rows="2" data-inv-item-id="${safeItemId}" data-inv-desc-idx="${idx}" style="resize:none; line-height:1.25rem; min-height:3.2rem;" oninput="updateWebInventoryItemFieldLive(${idx}, 'description', this.value)" onchange="updateWebInventoryItemField(${idx}, 'description', this.value)" placeholder="Obytný, Zelený rám, Bílé stěny, 2x okno" class="flex-1 text-xs md:text-sm font-bold text-slate-800 bg-slate-50 border border-slate-300 rounded-lg p-2 shadow-sm">${String(it.description || '').replace(/</g, '&lt;')}</textarea>
+                                                <button type="button" onclick="removeWebInventoryItem('${safeItemId}')" title="Odebrat kontejner z inventury" class="bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 px-3 py-2 rounded-lg text-sm font-black shadow-sm flex items-center justify-center">✕</button>
                                             </div>
                                         </div>
                                     </div>
@@ -18139,7 +18254,7 @@ ${itemsXml}
                     const parsed = parseWebInventorySession(inv);
                     const invItems = parsed.items || [];
                     const count = invItems.length;
-                    const names = invItems.map((it, idx) => (it.designation || '').trim() || `XXX ${String(idx + 1).padStart(2, '0')}`).join(', ');
+                    const names = invItems.map((it, idx) => window.getWebInvItemFallbackDesig(it, idx)).join(', ');
                     const isSel = activeWebInventoryId === inv.id;
 
                     grid._add = `
@@ -18187,7 +18302,7 @@ ${itemsXml}
                 depoMatchedInvs.forEach(inv => {
                     const parsed = parseWebInventorySession(inv);
                     const count = (parsed.items || []).length;
-                    const names = (parsed.items || []).map((it, idx) => (it.designation || '').trim() || `XXX ${String(idx + 1).padStart(2, '0')}`).join(', ');
+                    const names = (parsed.items || []).map((it, idx) => window.getWebInvItemFallbackDesig(it, idx)).join(', ');
                     const summary = parsed.summaryNote || buildWebConciseInventorySummary(parsed.dateText, parsed.items || []);
                     const depoAuthorTxt = `${inv.depo || 'Depo 1'} • ${inv.author || 'Správce'}`;
                     body._add = `
@@ -24625,7 +24740,8 @@ Vrať STRIKTNĚ POUZE JEDEN JSON objekt s klíči: 'designation', 'type', 'color
             window.currentCustomerPhotos = [item.imageUri];
 
             const titleEl = document.getElementById('cpeModalTitle');
-            if (titleEl) titleEl.innerText = `Detail a zvětšení fotografie kontejneru (${item.designation || '#' + (itemIndex + 1)})`;
+            const cardNo = window.getWebInvItemDisplayNumber ? window.getWebInvItemDisplayNumber(item, itemIndex) : (itemIndex + 1);
+            if (titleEl) titleEl.innerText = `Detail a zvětšení fotografie kontejneru (${item.designation || '#' + cardNo})`;
 
             const modal = document.getElementById('customerPhotoEditModal');
             if (modal) modal.classList.remove('hidden');
@@ -26945,7 +27061,7 @@ function buildShareTextSummary(type, id) {
     </script>
 
     <!-- ============================================================================ -->
-    <!-- MOBILNÍ APLIKACE PRO iPHONE — VÝHRADNĚ PRO ŘIDIČE (SEKCE PŘEPRAVA v508)      -->
+    <!-- MOBILNÍ APLIKACE PRO iPHONE — VÝHRADNĚ PRO ŘIDIČE (SEKCE PŘEPRAVA v509)      -->
     <!-- Zkrácená verze Přepravy: ostatní agendy jsou na iPhonu kompletně skryté.     -->
     <!-- ============================================================================ -->
     <style id="iphoneAppStyles">
@@ -27231,7 +27347,7 @@ function buildShareTextSummary(type, id) {
                     <span class="material-icons text-[#38BDF8] text-xl">speed</span>
                     <div>
                         <div class="font-black text-sm leading-tight text-white">Aktualizace</div>
-                        <div id="iosModalVersionBadge" class="text-[11px] text-[#94A3B8] font-bold">Přeprava • v 508</div>
+                        <div id="iosModalVersionBadge" class="text-[11px] text-[#94A3B8] font-bold">Přeprava • v 509</div>
                     </div>
                 </div>
                 <button type="button" onclick="closeIphoneInstallModal()" class="px-3 py-1.5 rounded-lg bg-[#334155] hover:bg-[#475569] text-white text-xs font-extrabold transition" title="Zavřít">
@@ -27273,7 +27389,7 @@ function buildShareTextSummary(type, id) {
 
                 <!-- Skrytý progress bar element pro zpětnou kompatibilitu -->
                 <div id="iosGhUpdateProgressBar" class="hidden"></div>
-                <div id="iosGhRemoteVerBadge" class="hidden">v 508</div>
+                <div id="iosGhRemoteVerBadge" class="hidden">v 509</div>
 
                 <!-- Stavový text pod tachometrem -->
                 <p id="iosGhUpdateStatusText" class="text-xs font-bold text-[#CBD5E1] min-h-[32px] flex items-center justify-center px-2">
@@ -27643,7 +27759,7 @@ function buildShareTextSummary(type, id) {
         };
 
         window.shareAndroidInstallWhatsApp = function() {
-            const ver = window.CURRENT_SW_VERSION_NAME || '508';
+            const ver = window.CURRENT_SW_VERSION_NAME || '509';
             const url = 'https://kont-premysl-sliva.github.io/Home_1/iphone/iphone.html?android=1&install=1';
             const txt = `Kontejnery Ostrava — Rychlá instalace mobilní aplikace pro Android přes prohlížeč Chrome bez APK (v ${ver}): ${url}`;
             window.open(`https://wa.me/?text=${encodeURIComponent(txt)}`, '_blank');
