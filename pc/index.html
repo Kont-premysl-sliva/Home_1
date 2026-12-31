@@ -543,7 +543,7 @@ try {
             <!-- Verze aplikace a datum -->
             <div class="inline-flex items-center gap-1.5 bg-sky-950/80 border border-sky-400/40 text-sky-200 px-3 py-1 rounded-full text-xs font-black shadow-inner mb-4">
                 <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-                <span id="loginVersionDisplay">v 504 • 21.12.2026</span>
+                <span id="loginVersionDisplay">v 505 • 31.12.2026</span>
             </div>
 
             <!-- Přepínač PC vs Řidič -->
@@ -931,7 +931,7 @@ try {
                 <span>KONTEJNERY OSTRAVA - POHODA</span>
                 <span class="hidden" id="pohodaWindowTitleAgenda"></span>
                 <button type="button" onclick="window.handleHeaderUpdateClick()" class="cursor-pointer bg-[#0A2E6E] hover:bg-blue-900 text-white text-[10px] font-extrabold px-2 py-0.5 rounded shadow-sm border border-sky-300/50 flex items-center gap-1" title="Verze aplikace • Kliknutím zkontrolujete nebo ručně potvrdíte novou aktualizaci">
-                    <span id="headerVersionBadge">v 504 • 21.12.2026</span>
+                    <span id="headerVersionBadge">v 505 • 31.12.2026</span>
                     <span id="ghUpdateBadge" class="hidden bg-[#CC0000] text-yellow-200 text-[10px] px-1.5 py-0.5 rounded font-black animate-pulse flex items-center gap-0.5"><span class="material-icons text-[11px]">system_update_alt</span><span>NOVÁ</span></span>
                 </button>
             </h1>
@@ -3567,10 +3567,10 @@ try {
 
     <script>
     (function() {
-        const CURRENT_SW_VERSION = 504;
+        const CURRENT_SW_VERSION = 505;
         const CURRENT_SW_VERSION_NAME = CURRENT_SW_VERSION;
-        const CURRENT_SW_RELEASE_DATE = "21.12.2026";
-        const CURRENT_SW_RELEASE_DATE_SPACED = "21. 12. 2026";
+        const CURRENT_SW_RELEASE_DATE = "31.12.2026";
+        const CURRENT_SW_RELEASE_DATE_SPACED = "31. 12. 2026";
         window.CURRENT_SW_VERSION = CURRENT_SW_VERSION;
         window.CURRENT_SW_VERSION_NAME = CURRENT_SW_VERSION_NAME;
         window.CURRENT_SW_RELEASE_DATE = CURRENT_SW_RELEASE_DATE;
@@ -3985,6 +3985,14 @@ try {
             };
         };
         const PHOTO_SLOT_KEYS = new Set(['containerImageUri', 'containerImageUri2', 'containerImageUri3', 'imageUri', 'deliveryPhotos', 'extraImages', 'photo', 'photos']);
+        const isInventorySkeletonSession = (rec) => {
+            if (!rec || typeof rec !== 'object') return false;
+            if (rec._isSkeleton || rec._photosStrippedForGitHub) return true;
+            const raw = typeof rec.sessionDataJson === 'string' ? rec.sessionDataJson : '';
+            if (!raw.trim()) return true;
+            return raw.includes('"_isSkeleton":true') || raw.includes('"_photosStrippedForGitHub":true');
+        };
+        window.isInventorySkeletonSession = isInventorySkeletonSession;
         const safeMasterMergeRecord = (ex, inc) => {
             if (!ex) return { ...inc };
             if (!inc) return { ...ex };
@@ -3998,6 +4006,14 @@ try {
                 const exVal = ex[key];
                 const isValEmpty = (typeof val === 'string' && val.trim() === '') || (Array.isArray(val) && val.length === 0);
                 const isExEmpty = exVal === undefined || exVal === null || (typeof exVal === 'string' && exVal.trim() === '') || (Array.isArray(exVal) && exVal.length === 0);
+                if (key === 'sessionDataJson' && !isExEmpty) {
+                    const exHasPhotos = typeof exVal === 'string' && exVal.includes('data:image/');
+                    const incHasPhotos = typeof val === 'string' && val.includes('data:image/');
+                    const incIsSkel = isInventorySkeletonSession(inc) || (typeof val === 'string' && (val.includes('"_isSkeleton":true') || val.includes('"_photosStrippedForGitHub":true')));
+                    if (exHasPhotos && (incIsSkel || !incHasPhotos)) {
+                        continue;
+                    }
+                }
                 if (isValEmpty && !isExEmpty) {
                     if (allowExplicitPhotoClear && PHOTO_SLOT_KEYS.has(key)) {
                         out[key] = val;
@@ -7632,17 +7648,265 @@ try {
             const ok = await ensureFirebase();
             if (!ok || !db || !window._fsOnSnapshot) return;
 
+            const INVENTORY_INLINE_MAX_BYTES = 450000;
+            const INVENTORY_CHUNK_MAX_BYTES = 380000;
+            const _utf8Encoder = typeof TextEncoder !== 'undefined' ? new TextEncoder() : null;
+            const _utf8ByteLen = (s) => _utf8Encoder ? _utf8Encoder.encode(String(s || '')).length : String(s || '').length * 2;
+            const _hydratedInvCache = new Map();
+            const _inflightInvHydrations = new Map();
+
+            window.deleteInventoryChunksFromFirestore = async (invId) => {
+                if (!db || !fbCollection || !fbGetDocs || !fbDeleteDoc || !invId) return;
+                try {
+                    const snap = await fbGetDocs(fbCollection(db, 'inventories', invId, 'chunks'));
+                    if (snap && !snap.empty) {
+                        const deletes = snap.docs.map(d => fbDeleteDoc(d.ref).catch(() => {}));
+                        await Promise.all(deletes);
+                    }
+                } catch (e) {}
+            };
+
+            const cleanupTrailingInvChunks = async (invId, keepCount) => {
+                if (!db || !fbCollection || !fbGetDocs || !fbDeleteDoc || !invId) return;
+                try {
+                    const snap = await fbGetDocs(fbCollection(db, 'inventories', invId, 'chunks'));
+                    if (!snap || snap.empty) return;
+                    const stale = snap.docs.filter(d => {
+                        const idx = Number(d.data()?.index ?? -1);
+                        return keepCount <= 0 || idx >= keepCount;
+                    });
+                    if (stale.length) {
+                        await Promise.all(stale.map(d => fbDeleteDoc(d.ref).catch(() => {})));
+                    }
+                } catch (e) {}
+            };
+
+            window.saveInventoryToFirestoreChunked = async (rec) => {
+                if (!db || !fbSetDoc || !fbDoc || !rec || !rec.id) return false;
+                try {
+                    const invId = rec.id;
+                    const effectiveTs = Math.max(Number(rec.lastModified || 0), Number(rec.timestamp || 0)) || Date.now();
+                    const parsed = (typeof parseWebInventorySession === 'function')
+                        ? parseWebInventorySession(rec)
+                        : { dateText: rec.dateText || '', depo: rec.depo || 'Depo 1', lokalita: rec.lokalita || 'Pod Žofinkou', summaryNote: rec.summaryNote || '', items: [] };
+                    const items = Array.isArray(parsed.items) ? parsed.items : [];
+                    const fullSessionObj = {
+                        dateText: parsed.dateText || rec.dateText || '',
+                        depo: parsed.depo || rec.depo || 'Depo 1',
+                        lokalita: parsed.lokalita || rec.lokalita || 'Pod Žofinkou',
+                        summaryNote: parsed.summaryNote || rec.summaryNote || '',
+                        items
+                    };
+                    const fullSessionJson = JSON.stringify(fullSessionObj);
+                    if (_utf8ByteLen(fullSessionJson) <= INVENTORY_INLINE_MAX_BYTES || items.length === 0) {
+                        const payload = cleanForFirestore({
+                            ...rec,
+                            id: invId,
+                            timestamp: effectiveTs,
+                            lastModified: effectiveTs,
+                            depo: fullSessionObj.depo,
+                            lokalita: fullSessionObj.lokalita,
+                            summaryNote: fullSessionObj.summaryNote,
+                            isChunked: false,
+                            chunkCount: 0,
+                            itemCount: items.length,
+                            sessionDataJson: fullSessionJson
+                        });
+                        delete payload._isSkeleton;
+                        delete payload._photosStrippedForGitHub;
+                        await fbSetDoc(fbDoc(db, 'inventories', invId), payload);
+                        _hydratedInvCache.set(invId, `${effectiveTs}`);
+                        await cleanupTrailingInvChunks(invId, 0);
+                        return true;
+                    }
+
+                    const chunks = [];
+                    let curBatch = [];
+                    let curBytes = 2;
+                    for (let i = 0; i < items.length; i++) {
+                        let it = items[i] ? { ...items[i] } : null;
+                        if (!it) continue;
+                        let itJson = JSON.stringify(it);
+                        let itBytes = _utf8ByteLen(itJson);
+                        if (itBytes > INVENTORY_CHUNK_MAX_BYTES && typeof it.imageUri === 'string' && it.imageUri.startsWith('data:image/') && typeof compressImageDataUrlForSync === 'function') {
+                            try {
+                                it.imageUri = await compressImageDataUrlForSync(it.imageUri, 600, 0.56);
+                                itJson = JSON.stringify(it);
+                                itBytes = _utf8ByteLen(itJson);
+                            } catch (e) {}
+                        }
+                        if (curBatch.length > 0 && curBytes + itBytes + 1 > INVENTORY_CHUNK_MAX_BYTES) {
+                            chunks.push(JSON.stringify(curBatch));
+                            curBatch = [];
+                            curBytes = 2;
+                        }
+                        curBatch.push(it);
+                        curBytes += itBytes + 1;
+                    }
+                    if (curBatch.length > 0) chunks.push(JSON.stringify(curBatch));
+
+                    for (let start = 0; start < chunks.length; start += 4) {
+                        const slice = chunks.slice(start, start + 4);
+                        await Promise.all(slice.map((chunkJson, offset) => {
+                            const idx = start + offset;
+                            return fbSetDoc(fbDoc(db, 'inventories', invId, 'chunks', `chunk_${idx}`), {
+                                inventoryId: invId,
+                                index: idx,
+                                chunkCount: chunks.length,
+                                timestamp: effectiveTs,
+                                itemsJson: chunkJson
+                            });
+                        }));
+                    }
+                    await cleanupTrailingInvChunks(invId, chunks.length);
+
+                    const skeletonItems = items.map(orig => ({
+                        ...(orig || {}),
+                        imageUri: '',
+                        _hasPhoto: Boolean(orig && orig.imageUri)
+                    }));
+                    const skeletonSessionJson = JSON.stringify({
+                        dateText: fullSessionObj.dateText,
+                        depo: fullSessionObj.depo,
+                        lokalita: fullSessionObj.lokalita,
+                        summaryNote: fullSessionObj.summaryNote,
+                        _isSkeleton: true,
+                        items: skeletonItems
+                    });
+                    const parentPayload = cleanForFirestore({
+                        ...rec,
+                        id: invId,
+                        timestamp: effectiveTs,
+                        lastModified: effectiveTs,
+                        depo: fullSessionObj.depo,
+                        lokalita: fullSessionObj.lokalita,
+                        summaryNote: fullSessionObj.summaryNote,
+                        isChunked: true,
+                        chunkCount: chunks.length,
+                        itemCount: items.length,
+                        sessionDataJson: skeletonSessionJson
+                    });
+                    delete parentPayload._photosStrippedForGitHub;
+                    await fbSetDoc(fbDoc(db, 'inventories', invId), parentPayload);
+                    _hydratedInvCache.set(invId, `${effectiveTs}`);
+                    return true;
+                } catch (e) {
+                    console.warn('saveInventoryToFirestoreChunked error:', e);
+                    return false;
+                }
+            };
+
+            window.hydrateWebInventoryChunks = async (rec, force = false) => {
+                if (!db || !fbCollection || !fbGetDocs || !rec || !rec.id) return rec;
+                const ts = Math.max(Number(rec.lastModified || 0), Number(rec.timestamp || 0));
+                const cacheSig = `${ts}_${Number(rec.chunkCount || 0)}`;
+                const existingInMem = (allInventories || []).find(x => x && x.id === rec.id);
+                const existingHasPhotos = Boolean(existingInMem && typeof existingInMem.sessionDataJson === 'string' && existingInMem.sessionDataJson.includes('data:image/'));
+                const existingTs = existingInMem ? Math.max(Number(existingInMem.lastModified || 0), Number(existingInMem.timestamp || 0)) : 0;
+                if (!force && _hydratedInvCache.get(rec.id) === cacheSig && existingHasPhotos && existingTs >= ts) {
+                    return existingInMem;
+                }
+                if (!rec.isChunked && !isInventorySkeletonSession(rec)) {
+                    return rec;
+                }
+                if (_inflightInvHydrations.has(rec.id)) {
+                    return _inflightInvHydrations.get(rec.id);
+                }
+                const task = (async () => {
+                    try {
+                        const chunkSnap = await fbGetDocs(fbCollection(db, 'inventories', rec.id, 'chunks'));
+                        if (!chunkSnap || chunkSnap.empty) return existingInMem || rec;
+                        const docs = chunkSnap.docs
+                            .map(d => d.data())
+                            .filter(Boolean)
+                            .sort((a, b) => Number(a.index || 0) - Number(b.index || 0));
+                        const mergedItems = [];
+                        docs.forEach(cData => {
+                            if (typeof cData.itemsJson === 'string' && cData.itemsJson.trim()) {
+                                try {
+                                    const arr = JSON.parse(cData.itemsJson);
+                                    if (Array.isArray(arr)) mergedItems.push(...arr);
+                                } catch (e) {}
+                            }
+                        });
+                        if (!mergedItems.length) return existingInMem || rec;
+
+                        let meta = {};
+                        try {
+                            if (typeof rec.sessionDataJson === 'string' && rec.sessionDataJson.trim().startsWith('{')) {
+                                meta = JSON.parse(rec.sessionDataJson);
+                            }
+                        } catch (e) {}
+                        const cleanDepo = meta.depo || rec.depo || 'Depo 1';
+                        const fullSessionJson = JSON.stringify({
+                            dateText: meta.dateText || rec.dateText || '',
+                            depo: cleanDepo,
+                            lokalita: meta.lokalita || rec.lokalita || (cleanDepo === 'Depo 2' ? 'Depo 2' : 'Pod Žofinkou'),
+                            summaryNote: meta.summaryNote || rec.summaryNote || '',
+                            items: mergedItems
+                        });
+                        const hydratedRec = {
+                            ...rec,
+                            isChunked: Boolean(rec.isChunked),
+                            chunkCount: Number(rec.chunkCount || docs.length),
+                            sessionDataJson: fullSessionJson
+                        };
+                        delete hydratedRec._isSkeleton;
+                        delete hydratedRec._photosStrippedForGitHub;
+
+                        _hydratedInvCache.set(rec.id, cacheSig);
+                        const idx = (allInventories || []).findIndex(x => x && x.id === rec.id);
+                        if (idx >= 0) {
+                            allInventories[idx] = { ...allInventories[idx], ...hydratedRec };
+                        } else {
+                            allInventories.push(hydratedRec);
+                        }
+                        saveLocal('inventories', allInventories);
+                        try { updateInventuraBadge(); } catch (e) {}
+                        if (activeWebInventoryId === rec.id && typeof parseWebInventorySession === 'function') {
+                            const parsedFull = parseWebInventorySession(hydratedRec);
+                            activeWebInventoryDate = parsedFull.dateText;
+                            activeWebInventoryAuthor = hydratedRec.author || activeWebInventoryAuthor;
+                            activeWebInventoryDepo = parsedFull.depo || hydratedRec.depo || activeWebInventoryDepo;
+                            activeWebInventoryLokalita = parsedFull.lokalita || hydratedRec.lokalita || activeWebInventoryLokalita;
+                            activeWebInventoryItems = (parsedFull.items || []).map(it => ({ ...it }));
+                        }
+                        if (currentTab === 'inventura' || currentTab === 'kontejnery') {
+                            scheduleListenerUiRefresh(['inventura', 'kontejnery']);
+                        }
+                        return hydratedRec;
+                    } catch (e) {
+                        console.warn('hydrateWebInventoryChunks error:', e);
+                        return existingInMem || rec;
+                    } finally {
+                        _inflightInvHydrations.delete(rec.id);
+                    }
+                })();
+                _inflightInvHydrations.set(rec.id, task);
+                return task;
+            };
+
             const pushedColsOnce = new Set();
             const pushMissingToFirestore = (col, remoteDocs, mergedList) => {
                 try {
                     if (!db || !fbSetDoc || !fbDoc) return;
                     if (pushedColsOnce.has(col)) return;
                     pushedColsOnce.add(col);
-                    const remMap = new Map((remoteDocs || []).map(x => [x.id, Number(x.lastModified || x.timestamp || 0)]));
+                    const remMap = new Map((remoteDocs || []).map(x => [x.id, x]));
                     (mergedList || []).slice(0, 15).forEach(loc => {
                         if (!loc || !loc.id) return;
-                        const remTs = remMap.get(loc.id);
-                        if (remTs === undefined) {
+                        const rem = remMap.get(loc.id);
+                        if (col === 'inventories') {
+                            const locTs = Math.max(Number(loc.lastModified || 0), Number(loc.timestamp || 0));
+                            const remTs = rem ? Math.max(Number(rem.lastModified || 0), Number(rem.timestamp || 0)) : -1;
+                            const locHasPhotos = typeof loc.sessionDataJson === 'string' && loc.sessionDataJson.includes('data:image/');
+                            const remIsSkeleton = rem ? isInventorySkeletonSession(rem) : true;
+                            if (!rem || locTs > remTs || (remIsSkeleton && !isInventorySkeletonSession(loc) && locHasPhotos)) {
+                                window.saveInventoryToFirestoreChunked(loc);
+                            }
+                            return;
+                        }
+                        if (!rem) {
                             const serialized = JSON.stringify(loc);
                             if (serialized && serialized.length < 700000) {
                                 fbSetDoc(fbDoc(db, col, loc.id), JSON.parse(serialized), { merge: true }).catch(() => {});
@@ -7654,7 +7918,10 @@ try {
 
             let _listenerUiTimer = null;
             const scheduleListenerUiRefresh = (affectedTab) => {
-                if (affectedTab && affectedTab !== currentTab && !(affectedTab === 'preprava' && isMobileChromeMode)) {
+                const tabMatches = !affectedTab
+                    || (Array.isArray(affectedTab) ? affectedTab.includes(currentTab) : affectedTab === currentTab)
+                    || (isMobileChromeMode && (affectedTab === 'preprava' || (Array.isArray(affectedTab) && affectedTab.includes('preprava'))));
+                if (!tabMatches) {
                     return;
                 }
                 if (_listenerUiTimer) clearTimeout(_listenerUiTimer);
@@ -7747,9 +8014,15 @@ try {
                         pushMissingToFirestore('zajemci', r, allZajemci);
                     });
                 } else if (col === 'inventories') {
-                    bindColOnce('inventories', 'kontejnery', r => {
+                    bindColOnce('inventories', ['kontejnery', 'inventura'], r => {
                         allInventories = mergeData('inventories', r, allInventories);
                         try { updateInventuraBadge(); } catch (e) {}
+                        (r || []).forEach(remInv => {
+                            if (remInv && remInv.id && (remInv.isChunked || isInventorySkeletonSession(remInv))) {
+                                window.hydrateWebInventoryChunks(remInv);
+                            }
+                        });
+                        pushMissingToFirestore('inventories', r, allInventories);
                     });
                 } else if (col === 'whatsapp_messages') {
                     bindColOnce('whatsapp_messages', 'whatsapp', r => {
@@ -7855,11 +8128,12 @@ try {
                 }
             };
 
-            // Při startu připojíme aktivní sekci (na mobilu v Chrome jen Přepravu, na PC otevřenou záložku + na pozadí Přepravu / NOVÁ)
+            // Při startu připojíme aktivní sekci (na mobilu v Chrome jen Přepravu, na PC otevřenou záložku + na pozadí Přepravu / NOVÁ a Inventury)
             window.ensureTabListenerBound(isMobileChromeMode ? 'preprava' : (currentTab || 'kontejnery'));
             if (!isMobileChromeMode) {
                 setTimeout(() => {
                     try { window.bindFirestoreColByName('transports'); } catch (e) {}
+                    try { window.bindFirestoreColByName('inventories'); } catch (e) {}
                 }, 180);
             }
         }
@@ -7919,21 +8193,25 @@ try {
                         ? window.hydrateRecordPhotosForDetail('preprava', { ...m })
                         : { ...fullMerged };
                     delete cloudCandidate._freshModalSave;
-                    const cleanDoc = cleanForFirestore(cloudCandidate);
-                    fbSetDoc(fbDoc(db, k, id), cleanDoc, { merge: true }).catch(()=>{});
-                    if (k === 'customers') {
-                        const mirror = cleanForFirestore({
-                            ...m,
-                            firma: m.company || m.firma || '',
-                            jmeno: m.name || m.jmeno || '',
-                            telefon: m.phone || m.telefon || ''
-                        });
-                        fbSetDoc(fbDoc(db, 'adresar', id), mirror, { merge: true }).catch(()=>{});
-                        if (m.isOrder || m.inquiryType || m.message) {
-                            fbSetDoc(fbDoc(db, 'objednavky', id), mirror, { merge: true }).catch(()=>{});
+                    if (k === 'inventories' && typeof window.saveInventoryToFirestoreChunked === 'function') {
+                        window.saveInventoryToFirestoreChunked(cloudCandidate);
+                    } else {
+                        const cleanDoc = cleanForFirestore(cloudCandidate);
+                        fbSetDoc(fbDoc(db, k, id), cleanDoc, { merge: true }).catch(()=>{});
+                        if (k === 'customers') {
+                            const mirror = cleanForFirestore({
+                                ...m,
+                                firma: m.company || m.firma || '',
+                                jmeno: m.name || m.jmeno || '',
+                                telefon: m.phone || m.telefon || ''
+                            });
+                            fbSetDoc(fbDoc(db, 'adresar', id), mirror, { merge: true }).catch(()=>{});
+                            if (m.isOrder || m.inquiryType || m.message) {
+                                fbSetDoc(fbDoc(db, 'objednavky', id), mirror, { merge: true }).catch(()=>{});
+                            }
+                        } else if (k === 'catalog_items') {
+                            fbSetDoc(fbDoc(db, 'polozky', id), cleanDoc, { merge: true }).catch(()=>{});
                         }
-                    } else if (k === 'catalog_items') {
-                        fbSetDoc(fbDoc(db, 'polozky', id), cleanDoc, { merge: true }).catch(()=>{});
                     }
                 }
             } catch(e){}
@@ -7955,7 +8233,13 @@ try {
                     }).catch(()=>{});
                 }
                 if (db && fbDeleteDoc && fbDoc) {
-                    fbDeleteDoc(fbDoc(db, k, id)).catch(()=>{});
+                    if (k === 'inventories' && typeof window.deleteInventoryChunksFromFirestore === 'function') {
+                        window.deleteInventoryChunksFromFirestore(id).finally(() => {
+                            fbDeleteDoc(fbDoc(db, k, id)).catch(()=>{});
+                        });
+                    } else {
+                        fbDeleteDoc(fbDoc(db, k, id)).catch(()=>{});
+                    }
                     if (k === 'customers') {
                         fbDeleteDoc(fbDoc(db, 'adresar', id)).catch(()=>{});
                         fbDeleteDoc(fbDoc(db, 'objednavky', id)).catch(()=>{});
@@ -8904,12 +9188,9 @@ try {
                 const idbArr = await _loadFromMasterIndexedDb(k);
                 if (Array.isArray(idbArr) && idbArr.length > 0) {
                     const cur = getter() || [];
-                    if (idbArr.length > cur.length) {
-                        setter(mergeData(k, idbArr, cur));
-                        try { renderCurrentView(); } catch (e) {}
-                    } else {
-                        _saveToMasterIndexedDb(k, cur);
-                    }
+                    const merged = mergeData(k, idbArr, cur);
+                    setter(merged);
+                    try { renderCurrentView(); } catch (e) {}
                 } else {
                     const cur = getter() || [];
                     if (cur.length > 0) _saveToMasterIndexedDb(k, cur);
@@ -9007,6 +9288,7 @@ try {
                 const activeKeys = new Set(Array.from(window._koHydratedLocalAgendas || []));
                 activeKeys.add('objednavky');
                 activeKeys.add('transports');
+                activeKeys.add('inventories');
                 for (const k of activeKeys) {
                     await window._hydrateSingleAgendaFromMasterIdb(k);
                 }
@@ -16344,7 +16626,23 @@ ${itemsXml}
             activeWebInventoryLokalita = parsed.lokalita || rec.lokalita || getDefaultLokalitaForDepo(activeWebInventoryDepo);
             activeWebInventoryItems = parsed.items.map(it => ({ ...it }));
             renderCurrentView();
-            showToast(`Načtena inventura k datu ${activeWebInventoryDate} (${activeWebInventoryItems.length} ks)`);
+            const needsCloudPhotos = Boolean(
+                (rec.isChunked || (typeof window.isInventorySkeletonSession === 'function' && window.isInventorySkeletonSession(rec)) || parsed.items.some(it => !it.imageUri && it._hasPhoto)) &&
+                typeof window.hydrateWebInventoryChunks === 'function'
+            );
+            if (needsCloudPhotos) {
+                showToast(`⏳ Načítám fotografie inventury (${activeWebInventoryItems.length} ks) z cloudu...`);
+                window.hydrateWebInventoryChunks(rec, true).then((hydrated) => {
+                    if (hydrated && activeWebInventoryId === rec.id) {
+                        const p2 = parseWebInventorySession(hydrated);
+                        activeWebInventoryItems = (p2.items || []).map(it => ({ ...it }));
+                        renderCurrentView();
+                        showToast(`✅ Načtena inventura ${activeWebInventoryDate} včetně fotografií (${activeWebInventoryItems.length} ks)`);
+                    }
+                }).catch(() => {});
+            } else {
+                showToast(`Načtena inventura k datu ${activeWebInventoryDate} (${activeWebInventoryItems.length} ks)`);
+            }
         };
 
         window.setWebInventoryDateQuick = (dt) => {
@@ -16539,7 +16837,7 @@ ${itemsXml}
                 if (rawUrl) {
                     const fileHint = file.name || String(seqNum).padStart(2, '0');
                     const extractedRes = await window.extractDataFromPhotoAsync(rawUrl, 'container', fileHint);
-                    const compressed = await compressImageDataUrlForSync(rawUrl, 1024, 0.84);
+                    const compressed = await compressImageDataUrlForSync(rawUrl, 720, 0.72);
                     const d = extractedRes?.extracted || {};
                     const rawDesig = (d.designation || d.code || '').trim();
                     const designation = window.normalizeContainerDesignationJs
@@ -17075,7 +17373,7 @@ ${itemsXml}
                 const seqNum = startIdx + i + 1;
                 const fileHint = file.name || String(seqNum).padStart(2, '0');
                 const extractedRes = await window.extractDataFromPhotoAsync(rawUrl, 'container', fileHint);
-                const compressed = await compressImageDataUrlForSync(rawUrl, 1024, 0.84);
+                const compressed = await compressImageDataUrlForSync(rawUrl, 720, 0.72);
                 const d = extractedRes?.extracted || {};
                 const rawDesig = (d.designation || d.code || '').trim();
                 const designation = window.normalizeContainerDesignationJs
@@ -17494,8 +17792,8 @@ ${itemsXml}
                                         <div class="relative flex-shrink-0 bg-slate-900 rounded-xl overflow-hidden border-2 border-slate-300 shadow-inner" style="width: 188px; height: 154px;">
                                             <span class="absolute top-1.5 left-1.5 z-10 bg-slate-900/80 text-white text-[11px] font-black px-2 py-0.5 rounded-md shadow">#${idx + 1}</span>
                                             ${it.imageUri
-                                                ? `<img src="${it.imageUri}" class="w-full h-full object-cover cursor-pointer hover:opacity-95 transition" style="${window.getInventuraThumbFocusStyle ? window.getInventuraThumbFocusStyle(it) : 'object-position: 78% 18%; transform: scale(1.32); transform-origin: 78% 18%;'}" alt="Foto ${it.designation || ''}" title="Kliknutím rozbalíte a zvětšíte fotografii kontejneru" onclick="openInventuraPhotoEditor(${idx})">`
-                                                : `<div onclick="triggerAddSingleContainerPhotoToWebInventory(${idx})" class="w-full h-full flex flex-col items-center justify-center text-xs text-slate-200 cursor-pointer hover:bg-slate-800 gap-1 p-2 text-center"><span class="material-icons text-2xl text-amber-400">add_a_photo</span><span class="font-bold">Klikněte pro nahrání a načtení fotky</span></div>`
+                                                ? `<img src="${it.imageUri}" loading="lazy" decoding="async" class="w-full h-full object-cover cursor-pointer hover:opacity-95 transition" style="${window.getInventuraThumbFocusStyle ? window.getInventuraThumbFocusStyle(it) : 'object-position: 78% 18%; transform: scale(1.32); transform-origin: 78% 18%;'}" alt="Foto ${it.designation || ''}" title="Kliknutím rozbalíte a zvětšíte fotografii kontejneru" onclick="openInventuraPhotoEditor(${idx})">`
+                                                : `<div onclick="triggerAddSingleContainerPhotoToWebInventory(${idx})" class="w-full h-full flex flex-col items-center justify-center text-xs text-slate-200 cursor-pointer hover:bg-slate-800 gap-1 p-2 text-center"><span class="material-icons text-2xl text-amber-400">add_a_photo</span><span class="font-bold">${it._hasPhoto ? 'Načíst fotografii z cloudu / doplnit' : 'Klikněte pro nahrání a načtení fotky'}</span></div>`
                                             }
                                         </div>
                                         <div class="flex-1 min-w-0 flex flex-col justify-between space-y-2">
@@ -26077,7 +26375,7 @@ function buildShareTextSummary(type, id) {
     </script>
 
     <!-- ============================================================================ -->
-    <!-- MOBILNÍ APLIKACE PRO iPHONE — VÝHRADNĚ PRO ŘIDIČE (SEKCE PŘEPRAVA v504)      -->
+    <!-- MOBILNÍ APLIKACE PRO iPHONE — VÝHRADNĚ PRO ŘIDIČE (SEKCE PŘEPRAVA v505)      -->
     <!-- Zkrácená verze Přepravy: ostatní agendy jsou na iPhonu kompletně skryté.     -->
     <!-- ============================================================================ -->
     <style id="iphoneAppStyles">
@@ -26363,7 +26661,7 @@ function buildShareTextSummary(type, id) {
                     <span class="material-icons text-[#38BDF8] text-xl">speed</span>
                     <div>
                         <div class="font-black text-sm leading-tight text-white">Aktualizace</div>
-                        <div id="iosModalVersionBadge" class="text-[11px] text-[#94A3B8] font-bold">Přeprava • v 504</div>
+                        <div id="iosModalVersionBadge" class="text-[11px] text-[#94A3B8] font-bold">Přeprava • v 505</div>
                     </div>
                 </div>
                 <button type="button" onclick="closeIphoneInstallModal()" class="px-3 py-1.5 rounded-lg bg-[#334155] hover:bg-[#475569] text-white text-xs font-extrabold transition" title="Zavřít">
@@ -26405,7 +26703,7 @@ function buildShareTextSummary(type, id) {
 
                 <!-- Skrytý progress bar element pro zpětnou kompatibilitu -->
                 <div id="iosGhUpdateProgressBar" class="hidden"></div>
-                <div id="iosGhRemoteVerBadge" class="hidden">v 504</div>
+                <div id="iosGhRemoteVerBadge" class="hidden">v 505</div>
 
                 <!-- Stavový text pod tachometrem -->
                 <p id="iosGhUpdateStatusText" class="text-xs font-bold text-[#CBD5E1] min-h-[32px] flex items-center justify-center px-2">
@@ -26775,7 +27073,7 @@ function buildShareTextSummary(type, id) {
         };
 
         window.shareAndroidInstallWhatsApp = function() {
-            const ver = window.CURRENT_SW_VERSION_NAME || '504';
+            const ver = window.CURRENT_SW_VERSION_NAME || '505';
             const url = 'https://kont-premysl-sliva.github.io/Home_1/iphone/iphone.html?android=1&install=1';
             const txt = `Kontejnery Ostrava — Rychlá instalace mobilní aplikace pro Android přes prohlížeč Chrome bez APK (v ${ver}): ${url}`;
             window.open(`https://wa.me/?text=${encodeURIComponent(txt)}`, '_blank');
