@@ -1,15 +1,15 @@
 {
   "platform": "WEB_PC_APLIKACE",
   "folder": "pc/",
-  "currentVersion": 505,
-  "versionBadge": "v 505",
+  "currentVersion": 506,
+  "versionBadge": "v 506",
   "releaseDate": "31.12.2026",
   "maxKeptVersions": 3,
-  "keptVersions": ["v505","v504","v503"],
+  "keptVersions": ["v506","v505","v504"],
   "files": [
     "pc/index.html",
+    "pc/S_POHODA_Kontejnery_PC_v506.html",
     "pc/S_POHODA_Kontejnery_PC_v505.html",
-    "pc/S_POHODA_Kontejnery_PC_v504.html",
-    "pc/S_POHODA_Kontejnery_PC_v503.html"
+    "pc/S_POHODA_Kontejnery_PC_v504.html"
   ]
 }
