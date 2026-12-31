@@ -541,7 +541,7 @@ try {
             <!-- Verze aplikace a datum -->
             <div class="inline-flex items-center gap-1.5 bg-sky-950/80 border border-sky-400/40 text-sky-200 px-3 py-1 rounded-full text-xs font-black shadow-inner mb-4">
                 <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-                <span id="loginVersionDisplay">v 509 • 31.12.2026</span>
+                <span id="loginVersionDisplay">v 510 • 31.12.2026</span>
             </div>
 
             <!-- Přepínač PC vs Řidič -->
@@ -929,7 +929,7 @@ try {
                 <span>KONTEJNERY OSTRAVA - POHODA</span>
                 <span class="hidden" id="pohodaWindowTitleAgenda"></span>
                 <button type="button" onclick="window.handleHeaderUpdateClick()" class="cursor-pointer bg-[#0A2E6E] hover:bg-blue-900 text-white text-[10px] font-extrabold px-2 py-0.5 rounded shadow-sm border border-sky-300/50 flex items-center gap-1" title="Verze aplikace • Kliknutím zkontrolujete nebo ručně potvrdíte novou aktualizaci">
-                    <span id="headerVersionBadge">v 509 • 31.12.2026</span>
+                    <span id="headerVersionBadge">v 510 • 31.12.2026</span>
                     <span id="ghUpdateBadge" class="hidden bg-[#CC0000] text-yellow-200 text-[10px] px-1.5 py-0.5 rounded font-black animate-pulse flex items-center gap-0.5"><span class="material-icons text-[11px]">system_update_alt</span><span>NOVÁ</span></span>
                 </button>
             </h1>
@@ -3566,7 +3566,7 @@ try {
 
     <script>
     (function() {
-        const CURRENT_SW_VERSION = 509;
+        const CURRENT_SW_VERSION = 510;
         const CURRENT_SW_VERSION_NAME = CURRENT_SW_VERSION;
         const CURRENT_SW_RELEASE_DATE = "31.12.2026";
         const CURRENT_SW_RELEASE_DATE_SPACED = "31. 12. 2026";
@@ -8245,6 +8245,9 @@ try {
                 ? window.offloadRecordDeepPhotos(k, fullMerged)
                 : fullMerged;
             if (idx >= 0) list[idx] = m; else list.push(m);
+            if (k === 'inventories' && typeof _parsedInvSessionCache !== 'undefined') {
+                try { _parsedInvSessionCache.clear(); } catch (e) {}
+            }
             saveLocal(k, list);
             try { if (typeof _markOfflinePendingChange === 'function') _markOfflinePendingChange(k, id); } catch (e) {}
             try {
@@ -16626,9 +16629,20 @@ ${itemsXml}
         };
 
         const _parsedInvSessionCache = new Map();
-        function parseWebInventorySession(record) {
+        function _invHashStr(str) {
+            let h = 2166136261;
+            for (let i = 0; i < str.length; i++) {
+                h ^= str.charCodeAt(i);
+                h = Math.imul(h, 16777619);
+            }
+            return (h >>> 0).toString(36);
+        }
+        function parseWebInventorySession(record, bypassCache = false) {
             const raw = String(record?.sessionDataJson || '').trim();
-            const cacheKey = record ? `${record.id || ''}|${record.timestamp || 0}|${record.dateText || ''}|${record.depo || ''}|${record.lokalita || ''}|${raw.length}|${String(record.containerDesignations || '').length}` : '';
+            const desigsStr = String(record?.containerDesignations || '');
+            const cacheKey = (!bypassCache && record)
+                ? `${record.id || ''}|${record.timestamp || 0}|${record.lastModified || 0}|${record.dateText || ''}|${record.depo || ''}|${record.lokalita || ''}|${_invHashStr(raw + '|' + desigsStr)}`
+                : '';
             if (cacheKey && _parsedInvSessionCache.has(cacheKey)) {
                 return _parsedInvSessionCache.get(cacheKey);
             }
@@ -16844,7 +16858,7 @@ ${itemsXml}
             document.querySelectorAll('[data-inv-desig-idx]').forEach((inp) => {
                 const item = resolveDomItem(inp, 'data-inv-desig-idx');
                 if (item) {
-                    let val = String(inp.value || '').trim();
+                    let val = String(inp.value || '').replace(/\s+/g, ' ').trim();
                     if (val && window.formatContainerDesignationWithHyphen) {
                         val = window.formatContainerDesignationWithHyphen(val) || val;
                     }
@@ -17249,7 +17263,8 @@ ${itemsXml}
             const status = depo === 'Depo 2' ? 'DEPO 02' : 'DEPO 01';
             activeWebInventoryItems.forEach((it, idx) => {
                 const des = window.getWebInvItemFallbackDesig(it, idx);
-                const cid = 'c_inv_' + Date.now() + '_' + window.getWebInvItemDisplayNumber(it, idx);
+                const cid = it.containerId || ('c_inv_' + Date.now() + '_' + window.getWebInvItemDisplayNumber(it, idx));
+                it.containerId = cid;
                 const enforcedColor = window.enforceOvlContainerColorJs
                     ? window.enforceOvlContainerColorJs(des, it.color || '')
                     : (it.color || '');
@@ -17274,6 +17289,7 @@ ${itemsXml}
                     depo
                 });
             });
+            saveCurrentWebInventory(true);
             showToast(`📦 Zapsáno ${activeWebInventoryItems.length} kontejnerů do Seznamu kontejnerů!`);
         };
 
@@ -17282,6 +17298,48 @@ ${itemsXml}
             window.activeWebInventoryPrintOrientation = window.activeWebInventoryPrintOrientation === 'landscape' ? 'portrait' : 'landscape';
             renderCurrentView();
         };
+
+        function resolveLatestWebInventoryDesignation(it, idx, recTs) {
+            const cardNo = window.getWebInvItemDisplayNumber(it, idx);
+            const cleanDesigStr = (raw) => {
+                const single = String(raw || '').replace(/\s+/g, ' ').trim();
+                if (!single) return '';
+                return window.formatContainerDesignationWithHyphen
+                    ? (window.formatContainerDesignationWithHyphen(single) || single)
+                    : single;
+            };
+            let currentDesig = cleanDesigStr(it?.designation);
+            const delContainers = typeof getDel === 'function' ? getDel('containers') : new Set();
+            const itemImgFp = (it?.imageUri && typeof window.getPhotoFingerprint === 'function') ? window.getPhotoFingerprint(it.imageUri) : '';
+            const candidates = (allContainers || []).filter(c => c && !delContainers.has(c.id));
+            let matchedContainer = null;
+            if (it?.containerId) {
+                matchedContainer = candidates.find(c => c.id === it.containerId) || null;
+            }
+            if (!matchedContainer && itemImgFp) {
+                const fpMatches = candidates.filter(c => {
+                    const cImgFp = (c.imageUri && typeof window.getPhotoFingerprint === 'function') ? window.getPhotoFingerprint(c.imageUri) : '';
+                    if (cImgFp && cImgFp === itemImgFp) return true;
+                    const extra = String(c.extraImages || '').split('|').filter(Boolean);
+                    return extra.some(u => typeof window.getPhotoFingerprint === 'function' && window.getPhotoFingerprint(u) === itemImgFp);
+                });
+                if (fpMatches.length === 1) {
+                    matchedContainer = fpMatches[0];
+                } else if (fpMatches.length > 1) {
+                    matchedContainer = fpMatches.sort((a, b) => Math.max(Number(b.lastModified || 0), Number(b.timestamp || 0)) - Math.max(Number(a.lastModified || 0), Number(a.timestamp || 0)))[0];
+                }
+            }
+            if (matchedContainer) {
+                const cTs = Math.max(Number(matchedContainer.lastModified || 0), Number(matchedContainer.timestamp || 0));
+                const cDesig = cleanDesigStr(matchedContainer.designation);
+                const cIsPlaceholder = !cDesig || /^(?:XXX|KONT)\b/i.test(cDesig);
+                const curIsPlaceholder = !currentDesig || /^(?:XXX|KONT)\b/i.test(currentDesig);
+                if (!cIsPlaceholder && (cTs > recTs || curIsPlaceholder)) {
+                    currentDesig = cDesig;
+                }
+            }
+            return currentDesig || `XXX ${String(cardNo).padStart(2, '0')}`;
+        }
 
         window.printWebInventoryReport = (id = null, forceOrientation = null) => {
             // 1. Always flush and save all current edits (supplemented or corrected designations & descriptions) first!
@@ -17296,15 +17354,17 @@ ${itemsXml}
                 rec = (allInventories || []).find(x => x.id === id);
             }
             if (!rec) return;
+            // Tisk sestavy je vždy A4 výška svisle (portrait), pokud není explicitně vynucena jiná orientace
             const initialOrientation = (forceOrientation === 'landscape' || forceOrientation === 'portrait')
                 ? forceOrientation
-                : (window.activeWebInventoryPrintOrientation || 'portrait');
+                : 'portrait';
 
-            const parsed = parseWebInventorySession(rec);
+            const parsed = parseWebInventorySession(rec, true);
             // If printing the active inventory, use the freshly saved activeWebInventoryItems directly so every edit is 100% reflected
             const items = (!id || id === activeWebInventoryId) && activeWebInventoryItems && activeWebInventoryItems.length > 0
                 ? activeWebInventoryItems
                 : (parsed.items || []);
+            const recTs = Math.max(Number(rec.lastModified || 0), Number(rec.timestamp || 0));
             const rawDate = String(parsed.dateText || '').trim();
             const dateOnly = rawDate.includes(' ') ? rawDate.split(' ')[0] : (rawDate || new Date().toLocaleDateString('cs-CZ'));
             const depoLabel = parsed.depo || rec.depo || activeWebInventoryDepo || 'Depo 1';
@@ -17334,24 +17394,23 @@ ${itemsXml}
                 return '';
             };
 
+            const escapeHtml = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
             const rowsHtml = items.map((it, idx) => {
                 const cardNo = window.getWebInvItemDisplayNumber(it, idx);
-                const rawItemDesig = String(it?.designation || '').trim();
-                const desig = (rawItemDesig && window.formatContainerDesignationWithHyphen
-                    ? window.formatContainerDesignationWithHyphen(rawItemDesig)
-                    : rawItemDesig) || `XXX ${String(cardNo).padStart(2, '0')}`;
+                const desig = resolveLatestWebInventoryDesignation(it, idx, recTs);
                 const cleanType = determineCleanType(it.type, it.description, desig);
-                const rawCond = String(it?.condition || it?.stav || '').trim();
+                const rawCond = String(it?.condition || it?.stav || '').replace(/\s+/g, ' ').trim();
                 const statusHtml = rawCond
-                    ? `<span style="color:#92400E;font-weight:600;">${rawCond.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</span>`
+                    ? `<span style="color:#92400E;font-weight:600;">${escapeHtml(rawCond)}</span>`
                     : determineStatus(it.description);
+                const cleanDesc = String(it.description || '').replace(/\r?\n/g, ', ').replace(/\s+/g, ' ').trim();
                 return `
-                    <tr style="border-bottom:1px solid #EBEFF0;">
-                        <td style="padding:8px 10px;font-size:13px;color:#475569;">${cardNo}</td>
-                        <td style="padding:8px 10px;font-size:13px;color:#334155;">${cleanType}</td>
-                        <td style="padding:8px 10px;font-size:13px;font-weight:bold;color:#0F172A;font-family:sans-serif;white-space:nowrap;">${desig}</td>
-                        <td style="padding:8px 10px;font-size:13px;">${statusHtml}</td>
-                        <td style="padding:8px 10px;font-size:13px;color:#334155;">${String(it.description || '').replace(/\n/g, ', ').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</td>
+                    <tr>
+                        <td class="col-seq">${cardNo}</td>
+                        <td class="col-type">${escapeHtml(cleanType)}</td>
+                        <td class="col-desig">${escapeHtml(desig)}</td>
+                        <td class="col-status">${statusHtml}</td>
+                        <td class="col-desc">${escapeHtml(cleanDesc)}</td>
                     </tr>
                 `;
             }).join('');
@@ -17362,7 +17421,7 @@ ${itemsXml}
             win.document.write(`<!DOCTYPE html><html lang="cs"><head><meta charset="utf-8">
                 <title>Inventura na DEPU (${fullDepoHeader})</title>
                 <style id="dynamicPageRule">
-                    @page { size: A4 ${isLandscapeInit ? 'landscape' : 'portrait'}; margin: 12mm 12mm; }
+                    @page { size: A4 ${isLandscapeInit ? 'landscape' : 'portrait'}; margin: 10mm 10mm; }
                 </style>
                 <style>
                     * { box-sizing: border-box; }
@@ -17486,28 +17545,68 @@ ${itemsXml}
                         font-size: 13px;
                         font-weight: 500;
                     }
-                    table {
+                    table.inv-report-table {
                         width: 100%;
+                        table-layout: fixed;
                         border-collapse: collapse;
                         margin-top: 10px;
                     }
-                    th {
+                    table.inv-report-table thead {
+                        display: table-header-group;
+                    }
+                    table.inv-report-table th,
+                    table.inv-report-table td {
+                        padding: 7px 7px;
+                        vertical-align: top;
+                        white-space: normal;
+                        overflow-wrap: break-word;
+                        word-break: break-word;
+                        line-height: 1.35;
+                    }
+                    table.inv-report-table th {
                         background: #2E86C1;
                         color: #ffffff;
-                        padding: 9px 10px;
-                        font-size: 13px;
+                        font-size: 12px;
                         font-weight: bold;
                         text-align: left;
                         -webkit-print-color-adjust: exact;
                         print-color-adjust: exact;
                     }
+                    table.inv-report-table tbody tr {
+                        border-bottom: 1px solid #EBEFF0;
+                        break-inside: avoid;
+                        page-break-inside: avoid;
+                    }
+                    table.inv-report-table td.col-seq {
+                        font-size: 12px;
+                        color: #475569;
+                    }
+                    table.inv-report-table td.col-type {
+                        font-size: 12px;
+                        color: #334155;
+                    }
+                    table.inv-report-table td.col-desig {
+                        font-size: 12.5px;
+                        font-weight: bold;
+                        color: #0F172A;
+                        font-family: sans-serif;
+                    }
+                    table.inv-report-table td.col-status {
+                        font-size: 12px;
+                    }
+                    table.inv-report-table td.col-desc {
+                        font-size: 12px;
+                        color: #334155;
+                    }
                     .footer-block {
-                        margin-top: 32px;
-                        padding-top: 16px;
+                        margin-top: 28px;
+                        padding-top: 14px;
                         border-top: 1px solid #CBD5E1;
-                        font-size: 13px;
+                        font-size: 12.5px;
                         color: #64748B;
                         line-height: 1.8;
+                        break-inside: avoid;
+                        page-break-inside: avoid;
                     }
                 </style>
                 <script>
@@ -17516,7 +17615,7 @@ ${itemsXml}
                         currentOrientation = mode === 'landscape' ? 'landscape' : 'portrait';
                         var styleEl = document.getElementById('dynamicPageRule');
                         if (styleEl) {
-                            styleEl.innerHTML = '@page { size: A4 ' + currentOrientation + '; margin: 12mm ' + (currentOrientation === 'landscape' ? '15mm' : '12mm') + '; }';
+                            styleEl.innerHTML = '@page { size: A4 ' + currentOrientation + '; margin: 10mm ' + (currentOrientation === 'landscape' ? '14mm' : '10mm') + '; }';
                         }
                         var sheet = document.getElementById('printSheetContainer');
                         if (sheet) {
@@ -17554,14 +17653,14 @@ ${itemsXml}
                         <h1 class="header-title">Inventura na DEPU (${fullDepoHeader})</h1>
                         <div class="header-subtitle">Inventární soupis kontejnerů • Datum: ${dateOnly} • Zapsal: ${rec.author || 'Správce depa'}</div>
                     </div>
-                    <table>
+                    <table class="inv-report-table">
                         <thead>
                             <tr>
-                                <th style="width:9%;">Pořadí</th>
-                                <th style="width:13%;">Typ</th>
-                                <th style="width:27%;">Číslo kontejneru</th>
-                                <th style="width:16%;">Stav</th>
-                                <th style="width:35%;">Popis</th>
+                                <th style="width:8%;">Pořadí</th>
+                                <th style="width:11%;">Typ</th>
+                                <th style="width:24%;">Číslo kontejneru</th>
+                                <th style="width:21%;">Stav</th>
+                                <th style="width:36%;">Popis</th>
                             </tr>
                         </thead>
                         <tbody>${rowsHtml}</tbody>
@@ -27059,7 +27158,7 @@ function buildShareTextSummary(type, id) {
     </script>
 
     <!-- ============================================================================ -->
-    <!-- MOBILNÍ APLIKACE PRO iPHONE — VÝHRADNĚ PRO ŘIDIČE (SEKCE PŘEPRAVA v509)      -->
+    <!-- MOBILNÍ APLIKACE PRO iPHONE — VÝHRADNĚ PRO ŘIDIČE (SEKCE PŘEPRAVA v510)      -->
     <!-- Zkrácená verze Přepravy: ostatní agendy jsou na iPhonu kompletně skryté.     -->
     <!-- ============================================================================ -->
     <style id="iphoneAppStyles">
@@ -27345,7 +27444,7 @@ function buildShareTextSummary(type, id) {
                     <span class="material-icons text-[#38BDF8] text-xl">speed</span>
                     <div>
                         <div class="font-black text-sm leading-tight text-white">Aktualizace</div>
-                        <div id="iosModalVersionBadge" class="text-[11px] text-[#94A3B8] font-bold">Přeprava • v 509</div>
+                        <div id="iosModalVersionBadge" class="text-[11px] text-[#94A3B8] font-bold">Přeprava • v 510</div>
                     </div>
                 </div>
                 <button type="button" onclick="closeIphoneInstallModal()" class="px-3 py-1.5 rounded-lg bg-[#334155] hover:bg-[#475569] text-white text-xs font-extrabold transition" title="Zavřít">
@@ -27387,7 +27486,7 @@ function buildShareTextSummary(type, id) {
 
                 <!-- Skrytý progress bar element pro zpětnou kompatibilitu -->
                 <div id="iosGhUpdateProgressBar" class="hidden"></div>
-                <div id="iosGhRemoteVerBadge" class="hidden">v 509</div>
+                <div id="iosGhRemoteVerBadge" class="hidden">v 510</div>
 
                 <!-- Stavový text pod tachometrem -->
                 <p id="iosGhUpdateStatusText" class="text-xs font-bold text-[#CBD5E1] min-h-[32px] flex items-center justify-center px-2">
@@ -27757,7 +27856,7 @@ function buildShareTextSummary(type, id) {
         };
 
         window.shareAndroidInstallWhatsApp = function() {
-            const ver = window.CURRENT_SW_VERSION_NAME || '509';
+            const ver = window.CURRENT_SW_VERSION_NAME || '510';
             const url = 'https://kont-premysl-sliva.github.io/Home_1/iphone/iphone.html?android=1&install=1';
             const txt = `Kontejnery Ostrava — Rychlá instalace mobilní aplikace pro Android přes prohlížeč Chrome bez APK (v ${ver}): ${url}`;
             window.open(`https://wa.me/?text=${encodeURIComponent(txt)}`, '_blank');
