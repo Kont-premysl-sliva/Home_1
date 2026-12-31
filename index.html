@@ -533,7 +533,7 @@
             <!-- Verze aplikace a datum -->
             <div class="inline-flex items-center gap-1.5 bg-sky-950/80 border border-sky-400/40 text-sky-200 px-3 py-1 rounded-full text-xs font-black shadow-inner mb-4">
                 <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-                <span id="loginVersionDisplay">v 507 • 31.12.2026</span>
+                <span id="loginVersionDisplay">v 508 • 31.12.2026</span>
             </div>
 
             <!-- Přepínač PC vs Řidič -->
@@ -921,7 +921,7 @@
                 <span>KONTEJNERY OSTRAVA - POHODA</span>
                 <span class="hidden" id="pohodaWindowTitleAgenda"></span>
                 <button type="button" onclick="window.handleHeaderUpdateClick()" class="cursor-pointer bg-[#0A2E6E] hover:bg-blue-900 text-white text-[10px] font-extrabold px-2 py-0.5 rounded shadow-sm border border-sky-300/50 flex items-center gap-1" title="Verze aplikace • Kliknutím zkontrolujete nebo ručně potvrdíte novou aktualizaci">
-                    <span id="headerVersionBadge">v 507 • 31.12.2026</span>
+                    <span id="headerVersionBadge">v 508 • 31.12.2026</span>
                     <span id="ghUpdateBadge" class="hidden bg-[#CC0000] text-yellow-200 text-[10px] px-1.5 py-0.5 rounded font-black animate-pulse flex items-center gap-0.5"><span class="material-icons text-[11px]">system_update_alt</span><span>NOVÁ</span></span>
                 </button>
             </h1>
@@ -1835,7 +1835,7 @@
                         <span id="k_systemNumber_badge" class="font-black text-sm text-[#0F3D5E] bg-white px-2.5 py-0.5 rounded border border-sky-300 shadow-sm">#000000</span>
                         <input type="hidden" id="k_systemNumber" value="">
                     </div>
-                    <div><label class="text-xs font-bold text-gray-500">Označení</label><input type="text" id="k_designation" class="erp-input font-bold"></div>
+                    <div><label class="text-xs font-bold text-gray-500">Označení</label><input type="text" id="k_designation" class="erp-input font-bold"><div id="k_designation_verify_box" class="hidden mt-1"></div></div>
                     <div><label class="text-xs font-bold text-gray-500">Středisko</label><select id="k_depo" class="erp-input font-bold"><option value="Depo 1">Depo 1</option><option value="Depo 2">Depo 2</option></select></div>
                     <div><label class="text-xs font-bold text-gray-500">Typ</label><input type="text" id="k_type" class="erp-input font-bold"></div>
                     <div><label class="text-xs font-bold text-gray-500">Stav</label><select id="k_status" class="erp-input font-bold"><option value="DEPO 01">DEPO 01</option><option value="DEPO 02">DEPO 02</option><option value="SKLADEM">SKLADEM</option><option value="PRONÁJEM">PRONÁJEM</option><option value="PRONAJATO">PRONAJATO</option><option value="REZERV.">REZERV.</option><option value="OPRAVA">OPRAVA</option><option value="PRODEJ">PRODEJ</option><option value="ARCHIV">ARCHIV</option></select></div>
@@ -2045,6 +2045,7 @@
                             <button type="button" onclick="window.addTransportContainerSlot()" class="h-9 w-9 rounded-lg bg-sky-600 hover:bg-sky-700 text-white flex items-center justify-center font-black text-lg shadow-sm flex-shrink-0 transition active:scale-95" title="Přidat další kontejner">+</button>
                         </div>
                     </div>
+                    <div id="t_designation_verify_box" class="hidden mt-1.5"></div>
                 </div>
 
                 <!-- ŘÁDEK: DOPRAVCE / ŘIDIČ / DEPO (SPZ A TYP ODSTRANĚNY) -->
@@ -3557,7 +3558,7 @@
 
     <script>
     (function() {
-        const CURRENT_SW_VERSION = 507;
+        const CURRENT_SW_VERSION = 508;
         const CURRENT_SW_VERSION_NAME = CURRENT_SW_VERSION;
         const CURRENT_SW_RELEASE_DATE = "31.12.2026";
         const CURRENT_SW_RELEASE_DATE_SPACED = "31. 12. 2026";
@@ -16575,19 +16576,28 @@ ${itemsXml}
             const fallbackDepo = record?.depo === 'Depo 2' ? 'Depo 2' : 'Depo 1';
             const normalizeItemsList = (arr) => (Array.isArray(arr) ? arr : []).map((it, idx) => {
                 const curD = String(it?.designation || '').trim();
-                let nextD = curD || `XXX ${String(idx + 1).padStart(2, '0')}`;
+                const hasExplicitVerify = typeof it?.designationVerified === 'boolean' || Boolean(it?.designationVerifyStatus);
+                let nextD = curD;
+                if (!hasExplicitVerify) {
+                    nextD = curD || `XXX ${String(idx + 1).padStart(2, '0')}`;
+                }
                 if (/^OB\s*0?700$/i.test(curD) && Array.isArray(arr) && arr.length === 38 && idx === 11) {
                     nextD = 'OB 1101059';
-                } else if (window.normalizeContainerDesignationJs) {
-                    const cand = window.normalizeContainerDesignationJs(curD, String(idx + 1).padStart(2, '0'));
+                } else if (nextD && window.normalizeContainerDesignationJs) {
+                    const cand = window.normalizeContainerDesignationJs(nextD, String(idx + 1).padStart(2, '0'));
                     if (!cand.startsWith('XXX') || !curD || curD.startsWith('XXX') || curD.startsWith('KONT')) {
                         nextD = cand;
                     }
                 }
+                const legacyVerified = Boolean(nextD) && !/^(?:XXX|KONT)\b/i.test(nextD);
                 return {
                     ...it,
                     designation: nextD,
-                    condition: String(it?.condition || it?.stav || '').trim()
+                    condition: String(it?.condition || it?.stav || '').trim(),
+                    designationVerified: typeof it?.designationVerified === 'boolean' ? it.designationVerified : legacyVerified,
+                    designationVerifyStatus: String(it?.designationVerifyStatus || (legacyVerified ? 'legacy' : '')),
+                    designationCandidates: Array.isArray(it?.designationCandidates) ? it.designationCandidates : [],
+                    verifyPhaseMessage: String(it?.verifyPhaseMessage || '')
                 };
             });
             if (raw) {
@@ -16811,6 +16821,10 @@ ${itemsXml}
             let finalVal = String(val || '');
             if (field === 'designation') {
                 finalVal = finalVal.trim();
+                if (finalVal) {
+                    activeWebInventoryItems[idx].designationVerified = true;
+                    activeWebInventoryItems[idx].designationVerifyStatus = 'manual';
+                }
             }
             activeWebInventoryItems[idx][field] = finalVal;
             if (field === 'condition' && finalVal.trim()) {
@@ -16822,15 +16836,22 @@ ${itemsXml}
         window.updateWebInventoryItemField = (idx, field, val) => {
             if (!activeWebInventoryItems[idx]) return;
             let finalVal = String(val || '').trim();
-            if (field === 'designation' && window.formatContainerDesignationWithHyphen) {
+            if (field === 'designation' && finalVal && window.formatContainerDesignationWithHyphen) {
                 finalVal = window.formatContainerDesignationWithHyphen(finalVal) || finalVal;
             }
             activeWebInventoryItems[idx][field] = finalVal;
+            if (field === 'designation') {
+                activeWebInventoryItems[idx].designationVerified = Boolean(finalVal) && !/^(?:XXX|KONT)\b/i.test(finalVal);
+                activeWebInventoryItems[idx].designationVerifyStatus = finalVal ? 'manual' : (activeWebInventoryItems[idx].designationVerifyStatus || '');
+                if (finalVal) {
+                    activeWebInventoryItems[idx].verifyPhaseMessage = '✓ Potvrzeno ručně';
+                }
+            }
             if (field === 'condition' && finalVal) {
                 activeWebInventoryItems[idx].aiStatus = 'manual';
                 activeWebInventoryItems[idx].aiMessage = '';
             }
-            if (field === 'designation' && window.isOvlContainerDesignationJs && window.isOvlContainerDesignationJs(finalVal)) {
+            if (field === 'designation' && finalVal && window.isOvlContainerDesignationJs && window.isOvlContainerDesignationJs(finalVal)) {
                 const it = activeWebInventoryItems[idx];
                 const ovlColor = window.enforceOvlContainerColorJs(finalVal, it.color || it.description || '');
                 it.color = ovlColor;
@@ -16842,6 +16863,28 @@ ${itemsXml}
                 saveCurrentWebInventory(true);
             }
             renderCurrentView();
+        };
+
+        window.pickInventuraCandidate = (idx, cand) => {
+            const it = activeWebInventoryItems[idx];
+            if (!it || !cand) return;
+            window.flushActiveWebInventoryDomEdits();
+            const chosen = window.formatContainerDesignationWithHyphen ? (window.formatContainerDesignationWithHyphen(cand) || cand) : cand;
+            it.designation = chosen;
+            it.designationVerified = true;
+            it.designationVerifyStatus = 'manual_picked';
+            it.verifyPhaseMessage = `✓ Vybráno z návrhů AI (${chosen})`;
+            if (/^SK\s/i.test(chosen)) it.type = 'Skladový';
+            else if (/^OB\s/i.test(chosen)) it.type = 'Obytný';
+            if (window.enforceOvlContainerColorJs) {
+                it.color = window.enforceOvlContainerColorJs(chosen, it.color || '');
+            }
+            if (window.formatShortContainerDescJs) {
+                it.description = window.formatShortContainerDescJs(it.color || '', it.type || "Lodní 20' DV", it.description || '', chosen);
+            }
+            saveCurrentWebInventory(true);
+            renderCurrentView();
+            showToast(`✅ Vybráno označení kontejneru #${idx + 1}: ${chosen}`);
         };
 
         window.removeWebInventoryItem = (idx) => {
@@ -16875,7 +16918,7 @@ ${itemsXml}
 
             isAnalyzingWebInventory = true;
             const seqNum = targetIdx !== null ? (targetIdx + 1) : (activeWebInventoryItems.length + 1);
-            webInventoryProgressText = `Načítám a vyčítám AI/OCR označení kontejneru #${seqNum} (${file.name})...`;
+            webInventoryProgressText = `Kontejner #${seqNum} (${file.name}): Fáze 1/2 — Analýza fotografie a 1. AI čtení…`;
             renderCurrentView();
 
             try {
@@ -16887,20 +16930,31 @@ ${itemsXml}
                 });
                 if (rawUrl) {
                     const fileHint = file.name || String(seqNum).padStart(2, '0');
-                    const extractedRes = await window.extractDataFromPhotoAsync(rawUrl, 'container', fileHint);
+                    const extractedRes = await window.extractDataFromPhotoAsync(rawUrl, 'container', fileHint, (phase) => {
+                        webInventoryProgressText = `Kontejner #${seqNum} (${file.name}): ${phase}`;
+                        const progSpan = document.getElementById('invProgressTextSpan');
+                        if (progSpan) progSpan.textContent = webInventoryProgressText;
+                    });
                     const compressed = await compressImageDataUrlForSync(rawUrl, 720, 0.72);
                     const d = extractedRes?.extracted || {};
                     const rawDesig = (d.designation || d.code || '').trim();
-                    const designation = window.normalizeContainerDesignationJs
-                        ? window.normalizeContainerDesignationJs(rawDesig, String(seqNum).padStart(2, '0'))
-                        : (rawDesig || `XXX ${String(seqNum).padStart(2, '0')}`);
-                    const type = (d.type || d.containerType || "Lodní 20' DV").trim();
+                    const isVerified = Boolean(d.designationVerified) && Boolean(rawDesig) && !(window.CONTAINER_OCR_METHODOLOGY?.isPlaceholderDesignation?.(rawDesig));
+                    const designation = isVerified
+                        ? (window.normalizeContainerDesignationJs ? window.normalizeContainerDesignationJs(rawDesig, String(seqNum).padStart(2, '0')) : rawDesig)
+                        : '';
+                    const designationVerified = isVerified && Boolean(designation) && !(window.CONTAINER_OCR_METHODOLOGY?.isPlaceholderDesignation?.(designation));
+                    const finalDesig = designationVerified ? designation : '';
+                    const designationVerifyStatus = String(d.designationVerifyStatus || (designationVerified ? 'verified_2of2' : 'mismatch'));
+                    const designationCandidates = Array.isArray(d.designationCandidates) ? d.designationCandidates : [];
+                    const verifyPhaseMessage = String(d.verifyPhaseMessage || (designationVerified ? '✓ 2× AI ověřeno' : '⚠ AI se neshodla — doplňte označení ručně'));
+
+                    const type = /^SK\s/i.test(finalDesig) ? 'Skladový' : (/^OB\s/i.test(finalDesig) ? 'Obytný' : (d.type || d.containerType || "Lodní 20' DV").trim());
                     const color = window.enforceOvlContainerColorJs
-                        ? window.enforceOvlContainerColorJs(designation, d.color || '')
+                        ? window.enforceOvlContainerColorJs(finalDesig || null, d.color || '')
                         : (window.normalizeContainerColorWordJs ? window.normalizeContainerColorWordJs(d.color || '') : (d.color || '').trim());
                     const spz = (d.spz || '').trim();
                     const description = window.formatShortContainerDescJs
-                        ? window.formatShortContainerDescJs(color, type, d.description, designation)
+                        ? window.formatShortContainerDescJs(color, type, d.description, finalDesig || null)
                         : `Lodní ${(color || 'modrý').toLowerCase()} rám i stěny`;
                     const condition = (d.aiStatus === 'ok' || (!d.aiStatus && (d.condition || d.stav)))
                         ? (window.formatContainerConditionJs
@@ -16911,44 +16965,40 @@ ${itemsXml}
                     const aiMessage = d.aiMessage || (aiStatus !== 'ok' ? 'AI není připojena — stav doplňte ručně' : '');
                     const designationBox = Array.isArray(d.designationBox) ? d.designationBox : null;
 
+                    const itemPayload = {
+                        designation: finalDesig,
+                        type,
+                        color,
+                        description,
+                        condition,
+                        aiStatus,
+                        aiMessage,
+                        designationVerified,
+                        designationVerifyStatus,
+                        designationCandidates,
+                        verifyPhaseMessage,
+                        spz,
+                        designationBox,
+                        imageUri: compressed || rawUrl
+                    };
+
                     if (targetIdx !== null && activeWebInventoryItems[targetIdx]) {
                         activeWebInventoryItems[targetIdx] = {
                             ...activeWebInventoryItems[targetIdx],
-                            designation,
-                            type,
-                            color,
-                            description,
-                            condition,
-                            aiStatus,
-                            aiMessage,
-                            spz,
-                            designationBox,
-                            imageUri: compressed || rawUrl
+                            ...itemPayload
                         };
-                        if (aiStatus !== 'ok') {
-                            showToast(`⚠️ Kontejner #${seqNum} (${designation}) — jen lokální OCR: ${aiMessage}`);
-                        } else {
-                            showToast(`✅ Kontejner #${seqNum} načten: ${designation}`);
-                        }
                     } else {
                         activeWebInventoryItems.push({
                             id: 'inv_item_' + Date.now() + '_single',
-                            designation,
-                            type,
-                            color,
-                            description,
-                            condition,
-                            aiStatus,
-                            aiMessage,
-                            spz,
-                            designationBox,
-                            imageUri: compressed || rawUrl
+                            ...itemPayload
                         });
-                        if (aiStatus !== 'ok') {
-                            showToast(`⚠️ Přidán #${seqNum} (${designation}) — jen lokální OCR: ${aiMessage}`);
-                        } else {
-                            showToast(`✅ Přidán a načten kontejner #${seqNum}: ${designation}`);
-                        }
+                    }
+                    if (!designationVerified) {
+                        showToast(`⚠️ Kontejner #${seqNum}: ${verifyPhaseMessage}`);
+                    } else if (aiStatus !== 'ok') {
+                        showToast(`⚠️ Kontejner #${seqNum} (${finalDesig}) — ${aiMessage}`);
+                    } else {
+                        showToast(`✅ Kontejner #${seqNum} ověřen (${designationVerifyStatus === 'verified_2of3' ? '2 z 3 AI' : '2× AI'}): ${finalDesig}`);
                     }
                     saveCurrentWebInventory(true);
                 }
@@ -16996,30 +17046,39 @@ ${itemsXml}
             }
             const seqHint = String(idx + 1).padStart(2, '0');
             isAnalyzingWebInventory = true;
-            webInventoryProgressText = `AI/OCR vyčítání označení kontejneru #${idx + 1}...`;
+            webInventoryProgressText = `Kontejner #${idx + 1}: Fáze 1/2 — 1. AI čtení označení…`;
             renderCurrentView();
             try {
-                const extractedRes = await window.extractDataFromPhotoAsync(it.imageUri, 'container', seqHint);
+                const extractedRes = await window.extractDataFromPhotoAsync(it.imageUri, 'container', seqHint, (phase) => {
+                    webInventoryProgressText = `Kontejner #${idx + 1}: ${phase}`;
+                    const progSpan = document.getElementById('invProgressTextSpan');
+                    if (progSpan) progSpan.textContent = webInventoryProgressText;
+                });
                 const d = extractedRes?.extracted || {};
                 const rawDesig = (d.designation || d.code || '').trim();
-                const newDesig = window.normalizeContainerDesignationJs
-                    ? window.normalizeContainerDesignationJs(rawDesig, seqHint)
-                    : rawDesig;
-                if (newDesig) {
-                    it.designation = newDesig;
-                }
+                const isVerified = Boolean(d.designationVerified) && Boolean(rawDesig) && !(window.CONTAINER_OCR_METHODOLOGY?.isPlaceholderDesignation?.(rawDesig));
+                const newDesig = isVerified
+                    ? (window.normalizeContainerDesignationJs ? window.normalizeContainerDesignationJs(rawDesig, seqHint) : rawDesig)
+                    : '';
+                const finalVerified = isVerified && Boolean(newDesig) && !(window.CONTAINER_OCR_METHODOLOGY?.isPlaceholderDesignation?.(newDesig));
+                it.designation = finalVerified ? newDesig : '';
+                it.designationVerified = finalVerified;
+                it.designationVerifyStatus = String(d.designationVerifyStatus || (finalVerified ? 'verified_2of2' : 'mismatch'));
+                it.designationCandidates = Array.isArray(d.designationCandidates) ? d.designationCandidates : [];
+                it.verifyPhaseMessage = String(d.verifyPhaseMessage || (finalVerified ? '✓ 2× AI ověřeno' : '⚠ AI se neshodla — doplňte označení ručně'));
+
                 if (Array.isArray(d.designationBox)) {
                     it.designationBox = d.designationBox;
                 }
                 if (d.color || d.type || d.containerType || d.description) {
                     const color = window.enforceOvlContainerColorJs
-                        ? window.enforceOvlContainerColorJs(it.designation, d.color || it.color || '')
+                        ? window.enforceOvlContainerColorJs(it.designation || null, d.color || it.color || '')
                         : (window.normalizeContainerColorWordJs ? window.normalizeContainerColorWordJs(d.color || it.color || '') : (d.color || it.color || ''));
-                    const type = (d.type || d.containerType || it.type || "Lodní 20' DV").trim();
+                    const type = /^SK\s/i.test(it.designation) ? 'Skladový' : (/^OB\s/i.test(it.designation) ? 'Obytný' : (d.type || d.containerType || it.type || "Lodní 20' DV").trim());
                     it.color = color;
                     it.type = type;
                     if (window.formatShortContainerDescJs) {
-                        it.description = window.formatShortContainerDescJs(color, type, d.description || it.description, it.designation);
+                        it.description = window.formatShortContainerDescJs(color, type, d.description || it.description, it.designation || null);
                     }
                 }
                 const aiStatus = d.aiStatus || ((d.condition || d.stav) ? 'ok' : 'unavailable');
@@ -17031,16 +17090,17 @@ ${itemsXml}
                         ? window.formatContainerConditionJs(d.condition || d.stav)
                         : String(d.condition || d.stav).trim();
                 } else if (aiStatus !== 'ok') {
-                    // Clear legacy auto-fabricated offline guesses, keep genuine user-entered condition
                     if (/^Zachovalý,\s*čistý/i.test(String(it.condition || '').trim())) {
                         it.condition = '';
                     }
                 }
                 saveCurrentWebInventory(true);
-                if (aiStatus !== 'ok') {
-                    showToast(`⚠️ #${idx + 1} (${it.designation}): jen lokální OCR — ${aiMessage}`);
+                if (!it.designationVerified) {
+                    showToast(`⚠️ #${idx + 1}: ${it.verifyPhaseMessage}`);
+                } else if (aiStatus !== 'ok') {
+                    showToast(`⚠️ #${idx + 1} (${it.designation}): ${aiMessage}`);
                 } else {
-                    showToast(`✅ Načteno označení kontejneru #${idx + 1}: ${it.designation}`);
+                    showToast(`✅ Ověřeno označení kontejneru #${idx + 1}: ${it.designation}`);
                 }
             } catch (e) {}
             isAnalyzingWebInventory = false;
@@ -17408,10 +17468,10 @@ ${itemsXml}
 
             isAnalyzingWebInventory = true;
             const startIdx = activeWebInventoryItems.length;
-            // Process strictly one by one: load 1 photo -> extract info using AI & OCR from full-res rawUrl -> update state & view -> only then load next photo
+            // Process strictly one by one: load 1 photo -> 2-phase AI consensus (+ tie-breaker) -> update state & view -> next photo
             for (let i = 0; i < files.length; i++) {
                 const file = files[i];
-                webInventoryProgressText = `Načítám a vyčítám AI/OCR z fotografie ${i + 1} z ${files.length} (${file.name})...`;
+                webInventoryProgressText = `Fotografie ${i + 1} z ${files.length} (${file.name}): Fáze 1/2 — 1. AI čtení označení…`;
                 renderCurrentView();
 
                 const rawUrl = await new Promise((res) => {
@@ -17423,20 +17483,31 @@ ${itemsXml}
                 if (!rawUrl) continue;
                 const seqNum = startIdx + i + 1;
                 const fileHint = file.name || String(seqNum).padStart(2, '0');
-                const extractedRes = await window.extractDataFromPhotoAsync(rawUrl, 'container', fileHint);
+                const extractedRes = await window.extractDataFromPhotoAsync(rawUrl, 'container', fileHint, (phase) => {
+                    webInventoryProgressText = `Fotografie ${i + 1} z ${files.length} (${file.name}): ${phase}`;
+                    const progSpan = document.getElementById('invProgressTextSpan');
+                    if (progSpan) progSpan.textContent = webInventoryProgressText;
+                });
                 const compressed = await compressImageDataUrlForSync(rawUrl, 720, 0.72);
                 const d = extractedRes?.extracted || {};
                 const rawDesig = (d.designation || d.code || '').trim();
-                const designation = window.normalizeContainerDesignationJs
-                    ? window.normalizeContainerDesignationJs(rawDesig, String(seqNum).padStart(2, '0'))
-                    : (rawDesig || `XXX ${String(seqNum).padStart(2, '0')}`);
-                const type = (d.type || d.containerType || "Lodní 20' DV").trim();
+                const isVerified = Boolean(d.designationVerified) && Boolean(rawDesig) && !(window.CONTAINER_OCR_METHODOLOGY?.isPlaceholderDesignation?.(rawDesig));
+                const designation = isVerified
+                    ? (window.normalizeContainerDesignationJs ? window.normalizeContainerDesignationJs(rawDesig, String(seqNum).padStart(2, '0')) : rawDesig)
+                    : '';
+                const designationVerified = isVerified && Boolean(designation) && !(window.CONTAINER_OCR_METHODOLOGY?.isPlaceholderDesignation?.(designation));
+                const finalDesig = designationVerified ? designation : '';
+                const designationVerifyStatus = String(d.designationVerifyStatus || (designationVerified ? 'verified_2of2' : 'mismatch'));
+                const designationCandidates = Array.isArray(d.designationCandidates) ? d.designationCandidates : [];
+                const verifyPhaseMessage = String(d.verifyPhaseMessage || (designationVerified ? '✓ 2× AI ověřeno' : '⚠ AI se neshodla — doplňte označení ručně'));
+
+                const type = /^SK\s/i.test(finalDesig) ? 'Skladový' : (/^OB\s/i.test(finalDesig) ? 'Obytný' : (d.type || d.containerType || "Lodní 20' DV").trim());
                 const color = window.enforceOvlContainerColorJs
-                    ? window.enforceOvlContainerColorJs(designation, d.color || '')
+                    ? window.enforceOvlContainerColorJs(finalDesig || null, d.color || '')
                     : (window.normalizeContainerColorWordJs ? window.normalizeContainerColorWordJs(d.color || '') : (d.color || '').trim());
                 const spz = (d.spz || '').trim();
                 const description = window.formatShortContainerDescJs
-                    ? window.formatShortContainerDescJs(color, type, d.description, designation)
+                    ? window.formatShortContainerDescJs(color, type, d.description, finalDesig || null)
                     : `Lodní ${(color || 'modrý').toLowerCase()} rám i stěny`;
                 const aiStatus = d.aiStatus || ((d.condition || d.stav) ? 'ok' : 'unavailable');
                 const aiMessage = d.aiMessage || (aiStatus !== 'ok' ? 'AI není připojena — stav doplňte ručně' : '');
@@ -17449,13 +17520,17 @@ ${itemsXml}
 
                 activeWebInventoryItems.push({
                     id: 'inv_item_' + Date.now() + '_' + i,
-                    designation,
+                    designation: finalDesig,
                     type,
                     color,
                     description,
                     condition,
                     aiStatus,
                     aiMessage,
+                    designationVerified,
+                    designationVerifyStatus,
+                    designationCandidates,
+                    verifyPhaseMessage,
                     spz,
                     designationBox,
                     imageUri: compressed || rawUrl
@@ -17468,9 +17543,13 @@ ${itemsXml}
             if (activeWebInventoryId || activeWebInventoryItems.length > 0) {
                 saveCurrentWebInventory(true);
             }
-            const offlineCount = activeWebInventoryItems.slice(startIdx).filter(x => x.aiStatus && x.aiStatus !== 'ok' && x.aiStatus !== 'manual').length;
-            if (offlineCount > 0) {
-                showToast(`⚠️ AI nebyla dostupná (${offlineCount} ks) — označení přečteno lokálním OCR, stav doplňte ručně nebo nastavte AI.`);
+            const addedSlice = activeWebInventoryItems.slice(startIdx);
+            const offlineCount = addedSlice.filter(x => x.aiStatus && x.aiStatus !== 'ok' && x.aiStatus !== 'manual').length;
+            const mismatchCount = addedSlice.filter(x => !x.designationVerified).length;
+            if (mismatchCount > 0) {
+                showToast(`⚠️ U ${mismatchCount} z ${addedSlice.length} ks se AI neshodla na označení — zůstalo prázdné k ručnímu výběru.`);
+            } else if (offlineCount > 0) {
+                showToast(`⚠️ AI nebyla dostupná (${offlineCount} ks) — stav doplňte ručně nebo nastavte AI.`);
             }
             renderCurrentView();
         };
@@ -17483,39 +17562,45 @@ ${itemsXml}
             }
             isAnalyzingWebInventory = true;
             let offlineCount = 0;
+            let mismatchCount = 0;
             for (let i = 0; i < activeWebInventoryItems.length; i++) {
                 const it = activeWebInventoryItems[i];
                 if (!it || !it.imageUri) continue;
                 const seqHint = String(i + 1).padStart(2, '0');
-                webInventoryProgressText = `AI/OCR vyčítání označení z fotografie ${i + 1} z ${activeWebInventoryItems.length}...`;
+                webInventoryProgressText = `Fotografie ${i + 1} z ${activeWebInventoryItems.length}: Fáze 1/2 — 1. AI čtení…`;
                 renderCurrentView();
                 try {
-                    const extractedRes = await window.extractDataFromPhotoAsync(it.imageUri, 'container', seqHint);
+                    const extractedRes = await window.extractDataFromPhotoAsync(it.imageUri, 'container', seqHint, (phase) => {
+                        webInventoryProgressText = `Fotografie ${i + 1} z ${activeWebInventoryItems.length}: ${phase}`;
+                        const progSpan = document.getElementById('invProgressTextSpan');
+                        if (progSpan) progSpan.textContent = webInventoryProgressText;
+                    });
                     const d = extractedRes?.extracted || {};
                     const rawDesig = (d.designation || d.code || '').trim();
-                    const newDesig = window.normalizeContainerDesignationJs
-                        ? window.normalizeContainerDesignationJs(rawDesig, seqHint)
-                        : rawDesig;
-                    if (newDesig && (!newDesig.startsWith('XXX') || !it.designation || it.designation.startsWith('XXX') || it.designation.startsWith('KONT') || /^(?:FANC|FANG|DONG|LBS|KGS)/i.test(it.designation))) {
-                        it.designation = newDesig;
-                    } else if (window.normalizeContainerDesignationJs) {
-                        const cand = window.normalizeContainerDesignationJs(it.designation, seqHint);
-                        if (!cand.startsWith('XXX') || !it.designation) {
-                            it.designation = cand;
-                        }
-                    }
+                    const isVerified = Boolean(d.designationVerified) && Boolean(rawDesig) && !(window.CONTAINER_OCR_METHODOLOGY?.isPlaceholderDesignation?.(rawDesig));
+                    const newDesig = isVerified
+                        ? (window.normalizeContainerDesignationJs ? window.normalizeContainerDesignationJs(rawDesig, seqHint) : rawDesig)
+                        : '';
+                    const finalVerified = isVerified && Boolean(newDesig) && !(window.CONTAINER_OCR_METHODOLOGY?.isPlaceholderDesignation?.(newDesig));
+                    it.designation = finalVerified ? newDesig : '';
+                    it.designationVerified = finalVerified;
+                    it.designationVerifyStatus = String(d.designationVerifyStatus || (finalVerified ? 'verified_2of2' : 'mismatch'));
+                    it.designationCandidates = Array.isArray(d.designationCandidates) ? d.designationCandidates : [];
+                    it.verifyPhaseMessage = String(d.verifyPhaseMessage || (finalVerified ? '✓ 2× AI ověřeno' : '⚠ AI se neshodla — doplňte označení ručně'));
+                    if (!finalVerified) mismatchCount++;
+
                     if (Array.isArray(d.designationBox)) {
                         it.designationBox = d.designationBox;
                     }
                     if (d.color || d.type || d.containerType || d.description) {
                         const color = window.enforceOvlContainerColorJs
-                            ? window.enforceOvlContainerColorJs(it.designation, d.color || it.color || '')
+                            ? window.enforceOvlContainerColorJs(it.designation || null, d.color || it.color || '')
                             : (window.normalizeContainerColorWordJs ? window.normalizeContainerColorWordJs(d.color || it.color || '') : (d.color || it.color || ''));
-                        const type = (d.type || d.containerType || it.type || "Lodní 20' DV").trim();
+                        const type = /^SK\s/i.test(it.designation) ? 'Skladový' : (/^OB\s/i.test(it.designation) ? 'Obytný' : (d.type || d.containerType || it.type || "Lodní 20' DV").trim());
                         it.color = color;
                         it.type = type;
                         if (window.formatShortContainerDescJs) {
-                            it.description = window.formatShortContainerDescJs(color, type, d.description || it.description, it.designation);
+                            it.description = window.formatShortContainerDescJs(color, type, d.description || it.description, it.designation || null);
                         }
                     }
                     const aiStatus = d.aiStatus || ((d.condition || d.stav) ? 'ok' : 'unavailable');
@@ -17541,10 +17626,12 @@ ${itemsXml}
                 saveCurrentWebInventory(true);
             }
             renderCurrentView();
-            if (offlineCount > 0) {
-                showToast(`⚠️ Dokončeno lokální OCR (${activeWebInventoryItems.length} ks), ale AI nebyla dostupná — stav doplňte ručně nebo nastavte AI.`);
+            if (mismatchCount > 0) {
+                showToast(`⚠️ Dokončeno 2× AI čtení: u ${mismatchCount} ks se označení neshodlo (zůstalo prázdné k ručnímu výběru).`);
+            } else if (offlineCount > 0) {
+                showToast(`⚠️ AI nebyla dostupná (${offlineCount} ks) — stav doplňte ručně nebo nastavte AI.`);
             } else {
-                showToast(`✅ Dokončeno AI/OCR čtení (${activeWebInventoryItems.length} ks)`);
+                showToast(`✅ Dokončeno 2× AI ověření označení (${activeWebInventoryItems.length} ks)`);
             }
         };
 
@@ -17902,7 +17989,7 @@ ${itemsXml}
                         ${isAnalyzingWebInventory ? `
                             <div class="mt-3 bg-sky-50 border-2 border-sky-400 rounded-lg p-3 flex items-center gap-3">
                                 <span class="material-icons text-sky-700 animate-spin">sync</span>
-                                <span class="text-xs font-black text-sky-950">${webInventoryProgressText}</span>
+                                <span id="invProgressTextSpan" class="text-xs font-black text-sky-950">${webInventoryProgressText}</span>
                             </div>
                         ` : ''}
                     </div>
@@ -17941,25 +18028,49 @@ ${itemsXml}
                                     const condVal = String(it.condition || it.stav || '').trim();
                                     const showAiWarn = !condVal && (it.aiStatus === 'unavailable' || it.aiStatus === 'error');
                                     const warnTxt = String(it.aiMessage || 'AI není připojena — stav doplňte ručně').replace(/</g, '&lt;');
+                                    const curDesig = String(it.designation || '').trim();
+                                    const isDesigVerified = it.designationVerified !== false && Boolean(curDesig) && !/^(?:XXX|KONT)\b/i.test(curDesig);
+                                    const isUnverifiedBlank = !isDesigVerified && !curDesig;
+                                    const candidates = Array.isArray(it.designationCandidates) ? it.designationCandidates : [];
+                                    const vStatus = String(it.designationVerifyStatus || '');
+                                    const verifyMsg = String(it.verifyPhaseMessage || '').replace(/</g, '&lt;');
+                                    const verifyBadge = isDesigVerified
+                                        ? `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-100 text-emerald-800 border border-emerald-300 whitespace-nowrap">${vStatus === 'verified_2of3' ? '✓ 2 z 3 AI' : (vStatus === 'manual' || vStatus === 'manual_picked' ? '✓ Ručně' : '✓ 2× AI ověřeno')}</span>`
+                                        : `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-100 text-amber-900 border border-amber-400 whitespace-nowrap">⚠ AI se neshodla</span>`;
                                     return `
-                                    <div class="bg-white border-2 border-slate-300 rounded-2xl p-4 flex gap-4 items-stretch shadow-sm hover:border-teal-500 transition">
+                                    <div class="bg-white border-2 ${isUnverifiedBlank ? 'border-amber-500 ring-1 ring-amber-200' : 'border-slate-300'} rounded-2xl p-4 flex gap-4 items-stretch shadow-sm hover:border-teal-500 transition">
                                         <div class="relative flex-shrink-0 bg-slate-900 rounded-xl overflow-hidden border-2 border-slate-300 shadow-inner" style="width: 188px; height: 154px;">
                                             <span class="absolute top-1.5 left-1.5 z-10 bg-slate-900/80 text-white text-[11px] font-black px-2 py-0.5 rounded-md shadow">#${idx + 1}</span>
                                             ${it.imageUri
-                                                ? `<img src="${it.imageUri}" loading="lazy" decoding="async" class="w-full h-full object-cover cursor-pointer hover:opacity-95 transition" style="${window.getInventuraThumbFocusStyle ? window.getInventuraThumbFocusStyle(it) : 'object-position: 78% 18%; transform: scale(1.32); transform-origin: 78% 18%;'}" alt="Foto ${it.designation || ''}" title="Kliknutím rozbalíte a zvětšíte fotografii kontejneru" onclick="openInventuraPhotoEditor(${idx})">`
+                                                ? `<img src="${it.imageUri}" loading="lazy" decoding="async" class="w-full h-full object-cover cursor-pointer hover:opacity-95 transition" style="${window.getInventuraThumbFocusStyle ? window.getInventuraThumbFocusStyle(it) : 'object-position: 78% 18%; transform: scale(1.32); transform-origin: 78% 18%;'}" alt="Foto ${curDesig}" title="Kliknutím rozbalíte a zvětšíte fotografii kontejneru" onclick="openInventuraPhotoEditor(${idx})">`
                                                 : `<div onclick="triggerAddSingleContainerPhotoToWebInventory(${idx})" class="w-full h-full flex flex-col items-center justify-center text-xs text-slate-200 cursor-pointer hover:bg-slate-800 gap-1 p-2 text-center"><span class="material-icons text-2xl text-amber-400">add_a_photo</span><span class="font-bold">${it._hasPhoto ? 'Načíst fotografii z cloudu / doplnit' : 'Klikněte pro nahrání a načtení fotky'}</span></div>`
                                             }
                                         </div>
                                         <div class="flex-1 min-w-0 flex flex-col justify-between space-y-2">
                                             <div class="flex items-center gap-2">
-                                                <input type="text" data-inv-desig-idx="${idx}" value="${(it.designation || '').replace(/"/g, '&quot;')}" oninput="updateWebInventoryItemFieldLive(${idx}, 'designation', this.value)" onchange="updateWebInventoryItemField(${idx}, 'designation', this.value)" placeholder="CMAU 585181-5 / OVLU 251501-9" class="flex-1 font-mono font-black text-base md:text-lg text-slate-900 border-2 border-slate-300 focus:border-teal-600 rounded-lg px-3 py-1.5 shadow-sm">
-                                                <button type="button" onclick="reanalyzeSingleWebInventoryItem(${idx})" title="Načíst / znovu vyčíst označení tohoto kontejneru z fotky" class="bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-300 px-2.5 py-1.5 rounded-lg text-xs font-black shadow-sm flex items-center gap-1 whitespace-nowrap">
+                                                <input type="text" data-inv-desig-idx="${idx}" value="${curDesig.replace(/"/g, '&quot;')}" oninput="updateWebInventoryItemFieldLive(${idx}, 'designation', this.value)" onchange="updateWebInventoryItemField(${idx}, 'designation', this.value)" placeholder="${isUnverifiedBlank ? '⚠ Prázdné — AI se neshodla (doplňte)' : 'CMAU 585181-5 / OVLU 251501-9'}" class="flex-1 font-mono font-black text-base md:text-lg ${isUnverifiedBlank ? 'text-amber-950 bg-amber-50 border-amber-500' : 'text-slate-900 border-slate-300'} border-2 focus:border-teal-600 rounded-lg px-3 py-1.5 shadow-sm">
+                                                ${verifyBadge}
+                                                <button type="button" onclick="reanalyzeSingleWebInventoryItem(${idx})" title="Načíst / znovu vyčíst označení tohoto kontejneru z fotky (2× AI kontrola)" class="bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-300 px-2.5 py-1.5 rounded-lg text-xs font-black shadow-sm flex items-center gap-1 whitespace-nowrap">
                                                     <span class="material-icons text-sm">document_scanner</span> Načíst
                                                 </button>
                                                 <button type="button" onclick="triggerAddSingleContainerPhotoToWebInventory(${idx})" title="Nahrát novou fotku k tomuto kontejneru a načíst označení" class="bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 px-2.5 py-1.5 rounded-lg text-xs font-black shadow-sm flex items-center justify-center">
                                                     <span class="material-icons text-sm">photo_camera</span>
                                                 </button>
                                             </div>
+                                            ${(!isDesigVerified || candidates.length > 0) && !curDesig ? `
+                                                <div class="bg-amber-50 border border-amber-400 rounded-lg px-2.5 py-1.5 space-y-1.5">
+                                                    <div class="text-[11px] font-extrabold text-amber-950">${verifyMsg || '⚠ První a druhá kontrola AI se neshodly — vyberte návrh nebo doplňte ručně'}</div>
+                                                    ${candidates.length ? `
+                                                        <div class="flex flex-wrap gap-1.5">
+                                                            ${candidates.map(c => {
+                                                                const isoOk = window.CONTAINER_OCR_METHODOLOGY?.isValidIso6346Designation?.(c);
+                                                                const safeC = String(c).replace(/'/g, "\\'").replace(/"/g, '&quot;');
+                                                                return `<button type="button" onclick="pickInventuraCandidate(${idx}, '${safeC}')" class="bg-white hover:bg-amber-100 text-slate-900 border border-amber-500 rounded-md px-2.5 py-1 text-xs font-mono font-black shadow-sm">${String(c).replace(/</g, '&lt;')}${isoOk ? ' ✓ ISO' : ''}</button>`;
+                                                            }).join('')}
+                                                        </div>
+                                                    ` : ''}
+                                                </div>
+                                            ` : ''}
                                             <div>
                                                 <input type="text" data-inv-cond-idx="${idx}" value="${condVal.replace(/"/g, '&quot;')}" oninput="updateWebInventoryItemFieldLive(${idx}, 'condition', this.value)" onchange="updateWebInventoryItemField(${idx}, 'condition', this.value)" placeholder="Stav (vady a patro: např. Rezavý rám, spodní patro)" class="w-full text-xs font-extrabold text-amber-950 bg-amber-50/70 border ${showAiWarn ? 'border-amber-500 ring-1 ring-amber-300' : 'border-amber-300'} focus:border-amber-500 rounded-lg px-2.5 py-1.5 shadow-sm">
                                                 ${showAiWarn ? `
@@ -23031,8 +23142,121 @@ window.renderPrepravaGoogleCalendarView = function(grid, list, bar, depoMatchedT
                 }
                 return normFallback;
             },
+            isPlaceholderDesignation: (desig) => {
+                const s = String(desig || '').trim();
+                return !s || /^(?:XXX|KONT)\b/i.test(s);
+            },
+            canonicalDesignationKey: (desig) => String(desig || '').toUpperCase().replace(/[^A-Z0-9]/g, ''),
+            isValidIso6346Designation: (desig) => {
+                const s = String(desig || '').trim().toUpperCase();
+                const m = s.match(/^([A-Z]{3}[UJZ])\s+(\d{6})-(\d)$/);
+                if (!m) return false;
+                return window.CONTAINER_OCR_METHODOLOGY.computeIso6346CheckDigit(m[1], m[2]) === Number(m[3]);
+            },
+            resolveTwoPhaseDesignationConsensus: async (
+                pass1Normalized,
+                pass2Normalized,
+                pass3Provider,
+                localOcrFallback = '',
+                hasCloudAi = false,
+                anyCloudSucceeded = false
+            ) => {
+                const isPh = window.CONTAINER_OCR_METHODOLOGY.isPlaceholderDesignation;
+                const keyOf = window.CONTAINER_OCR_METHODOLOGY.canonicalDesignationKey;
+                const isIsoOk = window.CONTAINER_OCR_METHODOLOGY.isValidIso6346Designation;
+                const p1 = isPh(pass1Normalized) ? '' : String(pass1Normalized).trim();
+                const p2 = isPh(pass2Normalized) ? '' : String(pass2Normalized).trim();
+                const k1 = p1 ? keyOf(p1) : '';
+                const k2 = p2 ? keyOf(p2) : '';
+
+                const sortCandidates = (list) => {
+                    const uniq = [...new Set(list.filter(c => c && !isPh(c)))];
+                    return uniq.sort((a, b) => {
+                        const isoDiff = (isIsoOk(b) ? 1 : 0) - (isIsoOk(a) ? 1 : 0);
+                        if (isoDiff !== 0) return isoDiff;
+                        return window.CONTAINER_OCR_METHODOLOGY.scoreDesignationCandidate(b) - window.CONTAINER_OCR_METHODOLOGY.scoreDesignationCandidate(a);
+                    });
+                };
+
+                if (!hasCloudAi || !anyCloudSucceeded) {
+                    const localCand = isPh(localOcrFallback) ? '' : String(localOcrFallback).trim();
+                    const cands = sortCandidates([localCand]);
+                    return {
+                        designation: '',
+                        verified: false,
+                        verifyStatus: 'unavailable',
+                        candidates: cands,
+                        verifyMessage: cands.length
+                            ? `⚠ AI nedostupná — lokální návrh (${cands[0]}) nepotvrzen 2× AI`
+                            : '⚠ AI nedostupná — označení doplňte ručně',
+                        isoChecksumValid: false
+                    };
+                }
+
+                if (k1 && k1 === k2) {
+                    const chosen = isIsoOk(p2) && !isIsoOk(p1) ? p2 : p1;
+                    return {
+                        designation: chosen,
+                        verified: true,
+                        verifyStatus: 'verified_2of2',
+                        candidates: [chosen],
+                        verifyMessage: `✓ 2× AI ověřeno (${chosen})`,
+                        isoChecksumValid: isIsoOk(chosen)
+                    };
+                }
+
+                let p3 = '';
+                try {
+                    const rawP3 = await pass3Provider();
+                    p3 = isPh(rawP3) ? '' : String(rawP3).trim();
+                } catch (e) {
+                    p3 = '';
+                }
+                const k3 = p3 ? keyOf(p3) : '';
+                const counts = new Map();
+                const bestDisplay = new Map();
+                [p1, p2, p3].filter(Boolean).forEach(val => {
+                    const k = keyOf(val);
+                    counts.set(k, (counts.get(k) || 0) + 1);
+                    const prev = bestDisplay.get(k);
+                    if (!prev || (!isIsoOk(prev) && isIsoOk(val))) {
+                        bestDisplay.set(k, val);
+                    }
+                });
+                let winningKey = null;
+                for (const [k, cnt] of counts.entries()) {
+                    if (cnt >= 2) {
+                        winningKey = k;
+                        break;
+                    }
+                }
+                if (winningKey) {
+                    const chosen = bestDisplay.get(winningKey) || '';
+                    return {
+                        designation: chosen,
+                        verified: true,
+                        verifyStatus: 'verified_2of3',
+                        candidates: sortCandidates([p1, p2, p3]),
+                        verifyMessage: `✓ Shoda 2 ze 3 AI čtení (${chosen})`,
+                        isoChecksumValid: isIsoOk(chosen)
+                    };
+                }
+
+                const cands = sortCandidates([p1, p2, p3, localOcrFallback]);
+                const summary = cands.length
+                    ? `⚠ AI se neshodla (${cands.slice(0, 3).join(' vs. ')}) — vyberte nebo doplňte ručně`
+                    : '⚠ Označení nepřečteno 2× shodně — doplňte ručně';
+                return {
+                    designation: '',
+                    verified: false,
+                    verifyStatus: 'mismatch',
+                    candidates: cands,
+                    verifyMessage: summary,
+                    isoChecksumValid: false
+                };
+            },
             prepareAllCropsFromDataUrl: async (dataUrl) => {
-                const empty = { mainAiJpeg: null, firstRow: null, topRightHeader: null, verticalCol: null, corner: null, sticker: null };
+                const empty = { mainAiJpeg: null, firstRow: null, topRightHeader: null, doorCodeBand: null, verticalCol: null, corner: null, sticker: null, plaqueFocus: null };
                 try {
                     const img = await new Promise((resolve, reject) => {
                         const i = new Image();
@@ -23043,7 +23267,6 @@ window.renderPrepravaGoogleCalendarView = function(grid, list, bar, depoMatchedT
                     if (img.width < 80 || img.height < 80) return empty;
                     const yieldFrame = () => new Promise(r => setTimeout(r, 0));
 
-                    // Cleanly resized valid JPEG of the full photo (guarantees valid image/jpeg MIME & fast payload for Gemini Vision)
                     const makeMainJpeg = () => {
                         const maxSide = 1400;
                         let outW = img.width, outH = img.height;
@@ -23092,11 +23315,12 @@ window.renderPrepravaGoogleCalendarView = function(grid, list, bar, depoMatchedT
                     };
                     const mainAiJpeg = makeMainJpeg();
                     await yieldFrame();
-                    // Expanded vertical range (0.02..0.64) so upward-tilted container doors (e.g. OVLU 241816 [2]) are never clipped
                     const firstRow = makeCrop(0.03, 0.02, 0.94, 0.62, 1200, 950, 1150, false);
                     await yieldFrame();
-                    // Tight high-res upper-right door header crop specifically for ISO owner code + 6 digits + boxed check digit (e.g. CMAU | 585181 [5])
                     const topRightHeader = makeCrop(0.42, 0.04, 0.56, 0.42, 1200, 760, 1200, false);
+                    await yieldFrame();
+                    // Nezávislé zoom výřezy pro 2. kontrolní průchod AI (pás kódu vrat + oblast štítku SK/OB)
+                    const doorCodeBand = makeCrop(0.24, 0.01, 0.74, 0.37, 1300, 720, 1250, false);
                     await yieldFrame();
                     const verticalCol = makeCrop(0.44, 0.08, 0.50, 0.76, 900, 1200, 1150, true);
                     await yieldFrame();
@@ -23104,7 +23328,9 @@ window.renderPrepravaGoogleCalendarView = function(grid, list, bar, depoMatchedT
                     const corner = makeCrop(startXFrac, 0, 1 - startXFrac, 0.72, 1150, 1100, 1100, false);
                     await yieldFrame();
                     const sticker = makeCrop(0.12, 0.08, 0.76, 0.65, 1050, 1050, 1000, false);
-                    return { mainAiJpeg, firstRow, topRightHeader, verticalCol, corner, sticker };
+                    await yieldFrame();
+                    const plaqueFocus = makeCrop(0.08, 0.10, 0.70, 0.54, 1150, 950, 1100, false);
+                    return { mainAiJpeg, firstRow, topRightHeader, doorCodeBand, verticalCol, corner, sticker, plaqueFocus };
                 } catch (e) {
                     return empty;
                 }
@@ -23437,11 +23663,68 @@ window.renderPrepravaGoogleCalendarView = function(grid, list, bar, depoMatchedT
             }
         }
 
-        async function analyzePhotoDirectPcBrowserAiAndOcr(dataUrl, kind = 'container', fileHintName = '') {
+        async function runIndependentPcDesignationPass(apiKey, dataUrl, crops, includeFull, isTieBreaker, priorCandidates = [], fileHintName = '') {
+            if (!apiKey) return '';
+            try {
+                const toB64 = (u) => (u && String(u).includes(',')) ? String(u).split(',')[1] : null;
+                const candHint = isTieBreaker && priorCandidates.length
+                    ? `\nPředchozí dvě čtení se neshodla (${priorCandidates.join(' vs. ')}). Pečlivě porovnej všechny přiložené výřezy a ověř každou číslici a kontrolní číslici ISO 6346.`
+                    : '';
+                const prompt = `${isTieBreaker ? 'ROZSTŘELNÉ 3. KONTROLNÍ ČTENÍ' : 'NEZÁVISLÉ 2. KONTROLNÍ ČTENÍ'} OZNAČENÍ KONTEJNERU (pouze z přiložených přiostřených výřezů vrat, svislého prolisu a štítku SK/OB).${candHint}
+PRAVIDLA PRO OZNAČENÍ:
+1. Interní štítek / cedule PRONÁJEM: 'SK <číslo>' nebo 'OB <číslo>' nebo 'MA <číslo>' (ignoruj PSČ 700 30 a ul. Pavlovova 2701/50).
+2. Lodní ISO 6346 kontejner: 4písmenný kód vlastníka končící na U/J/Z (např. OVLU, CMAU, MEDU, CARU, HNKU, MSCU, CAIU) + 6 číslic + pomlčka + kontrolní číslice v rámečku (např. 'OVLU 241816-2', 'CMAU 585181-5'). Svislá zamykací tyč mezi písmeny a číslicemi NENÍ znak.
+3. Ignoruj váhové údaje (MAX. GROSS, TARE, NET, KGS, LBS) i rozměrový kód na 2. řádku (22G1, 42G1, 45G1).
+4. Pokud je prefix částečně zakrytý samolepkou, zapiš jen viditelná písmena. Pokud označení nejde přečíst jistě, vrať prázdný string "".
+Vrať striktně POUZE JSON objekt se dvěma klíči: 'designation' a 'rawExtractedText'.`;
+                const parts = [{ text: prompt }];
+                if (includeFull) {
+                    const mainSrc = crops.mainAiJpeg || dataUrl;
+                    const mB64 = toB64(mainSrc);
+                    if (mB64) parts.push({ inlineData: { mimeType: 'image/jpeg', data: mB64 } });
+                }
+                const bDoorBand = toB64(crops.doorCodeBand);
+                const bHeader = toB64(crops.topRightHeader);
+                const bVert = toB64(crops.verticalCol);
+                const bPlaque = toB64(crops.plaqueFocus);
+                const bCorner = toB64(crops.corner);
+                if (bDoorBand) parts.push({ inlineData: { mimeType: 'image/jpeg', data: bDoorBand } });
+                if (bHeader) parts.push({ inlineData: { mimeType: 'image/jpeg', data: bHeader } });
+                if (bVert) parts.push({ inlineData: { mimeType: 'image/jpeg', data: bVert } });
+                if (bPlaque) parts.push({ inlineData: { mimeType: 'image/jpeg', data: bPlaque } });
+                if (!includeFull && bCorner) parts.push({ inlineData: { mimeType: 'image/jpeg', data: bCorner } });
+
+                if (parts.length <= 1) return '';
+                const res = await window.callGeminiGenerateContentDirect(apiKey, {
+                    contents: [{ role: 'user', parts }],
+                    generationConfig: { temperature: 0.0, responseMimeType: 'application/json' }
+                }, 26000);
+                if (!res || !res.ok || !res.data) return '';
+                const txt = res.data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+                if (!txt) return '';
+                let clean = txt.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
+                const fb = clean.indexOf('{');
+                const lb = clean.lastIndexOf('}');
+                if (fb > 0 && lb > fb) clean = clean.slice(fb, lb + 1);
+                const parsedRaw = JSON.parse(clean);
+                const obj = Array.isArray(parsedRaw) ? parsedRaw[0] : parsedRaw;
+                if (!obj || typeof obj !== 'object') return '';
+                const rawTxt = String(obj.rawExtractedText || '');
+                const rawDes = String(obj.designation || obj.code || '').trim();
+                if (!rawDes && !rawTxt) return '';
+                const norm = window.normalizeContainerDesignationJs(rawDes, fileHintName, rawTxt);
+                return window.CONTAINER_OCR_METHODOLOGY.isPlaceholderDesignation(norm) ? '' : norm;
+            } catch (e) {
+                console.warn('PC independent designation pass failed:', e?.message || e);
+                return '';
+            }
+        }
+
+        async function analyzePhotoDirectPcBrowserAiAndOcr(dataUrl, kind = 'container', fileHintName = '', onPhaseChanged = null) {
             let aiStatus = 'unavailable';
             let aiMessage = 'AI není nastavena — klikněte na Nastavit AI a stav doplňte ručně';
 
-            // 1. Try connected Android ShareServer endpoint (/api/analyze-photo) via current HTTP origin OR configured local Wi-Fi bridge URL
+            // 1. Try connected Android ShareServer endpoint (/api/analyze-photo)
             const bridgeBase = (() => {
                 try {
                     const b = String(localStorage.getItem('ko_ai_bridge_url') || '').trim().replace(/\/+$/, '');
@@ -23456,7 +23739,7 @@ window.renderPrepravaGoogleCalendarView = function(grid, list, bar, depoMatchedT
             for (const endpoint of serverEndpoints) {
                 try {
                     const acLocal = typeof AbortController !== 'undefined' ? new AbortController() : null;
-                    const tLocal = acLocal ? setTimeout(() => acLocal.abort(), 35000) : null;
+                    const tLocal = acLocal ? setTimeout(() => acLocal.abort(), 55000) : null;
                     const resp = await fetch(endpoint, {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
@@ -23466,6 +23749,13 @@ window.renderPrepravaGoogleCalendarView = function(grid, list, bar, depoMatchedT
                     if (tLocal) clearTimeout(tLocal);
                     if (resp.ok) {
                         const parsed = await resp.json();
+                        if (parsed && 'designationVerifyStatus' in parsed) {
+                            const okDes = Boolean(parsed.designationVerified) && Boolean(parsed.designation) && !window.CONTAINER_OCR_METHODOLOGY.isPlaceholderDesignation(parsed.designation);
+                            parsed.designationVerified = okDes;
+                            parsed.designation = okDes ? window.normalizeContainerDesignationJs(parsed.designation, fileHintName) : '';
+                            if (!parsed.aiStatus) parsed.aiStatus = parsed.condition ? 'ok' : 'unavailable';
+                            return parsed;
+                        }
                         if (parsed && ((parsed.designation && !String(parsed.designation).toUpperCase().startsWith('XXX')) || parsed.jmeno || parsed.firma || parsed.soldCustomerName || parsed.aiStatus)) {
                             if (parsed.designation) {
                                 parsed.designation = window.normalizeContainerDesignationJs(parsed.designation, fileHintName);
@@ -23490,7 +23780,8 @@ window.renderPrepravaGoogleCalendarView = function(grid, list, bar, depoMatchedT
                 return null;
             }
 
-            // Decode image ONCE and prepare valid JPEG + sharpened crops with frame yields to prevent browser UI freezes
+            if (typeof onPhaseChanged === 'function') onPhaseChanged('Fáze 1/2: Analýza fotografie a 1. AI čtení označení…');
+            const crops = await window.CONTAINER_OCR_METHODOLOGY.prepareAllCropsFromDataUrl(dataUrl);
             const {
                 mainAiJpeg,
                 firstRow: firstRowDoorDataUrl,
@@ -23498,9 +23789,9 @@ window.renderPrepravaGoogleCalendarView = function(grid, list, bar, depoMatchedT
                 verticalCol: verticalColDataUrl,
                 corner: cornerDataUrl,
                 sticker: stickerDataUrl
-            } = await window.CONTAINER_OCR_METHODOLOGY.prepareAllCropsFromDataUrl(dataUrl);
+            } = crops;
 
-            // 2. Direct browser Gemini Vision API using ONLY user-configured local key (NEVER the invalid hardcoded Firebase key!)
+            // 2. Direct browser Gemini Vision API using ONLY user-configured local key
             const rawKey = (() => {
                 try {
                     return String(window.__GEMINI_API_KEY__ || localStorage.getItem('ko_gemini_api_key') || '').trim();
@@ -23510,6 +23801,7 @@ window.renderPrepravaGoogleCalendarView = function(grid, list, bar, depoMatchedT
             const apiKey = invalidFallbackKeys.has(rawKey) ? '' : rawKey;
 
             let aiJson = null;
+            let anyCloudSucceeded = false;
             if (apiKey) {
                 try {
                     const mainSrc = mainAiJpeg || dataUrl;
@@ -23535,7 +23827,7 @@ window.renderPrepravaGoogleCalendarView = function(grid, list, bar, depoMatchedT
    - STRIKTNĚ IGNORUJ váhové tabulky ('MAX. GROSS', 'TARE', 'NET', 'CU. CAP.', 'KGS', 'LBS') i logo dopravce ('CMA CGM').
 3. PRIORITA 3 (Částečně zakrytý prefix - BEZ REKONSTRUKCE):
    - Pokud je část prefixu přelepená, zapiš jen viditelná písmena (např. 'LU 297591-9', 'U 272460-5').
-4. PRIORITA 4 (Nečitelné): Vrať 'XXX 01'.
+4. PRIORITA 4 (Nečitelné): Vrať prázdný string "".
 5. BARVA KONTEJNERU ('color') A PRAVIDLO OVL:
    - Vyber barvu (Bílý, Žlutý, Modrý, Zelený, Červený, Černý, Šedý, Antracit).
    - ZÁVAZNÉ PRAVIDLO: Kontejnery začínající na 'OVL' (např. OVLU ...) jsou VŽDY buď 'Zelený' nebo 'Antracit'!
@@ -23543,13 +23835,10 @@ window.renderPrepravaGoogleCalendarView = function(grid, list, bar, depoMatchedT
    - Typ, barva rámu, barva stěn a dispozice (okna/dveře). Příklad: 'Obytný, Zelený rám, Bílé stěny, 2x okno' nebo 'Lodní modrý rám i stěny'.
 7. STAV KONTEJNERU ('condition' — POVINNÉ, CCA 4 SLOVA: KONKRÉTNÍ VADY A PATRO!):
    - PEČLIVĚ PROHLÉDNI CELOU PRVNÍ FOTOGRAFII: zkontroluj rez na horním a bočním rámu, rohových kostkách, pantech, zamykacích tyčích, spodním nosníku, odřený/vybledlý lak, promáčkliny, odlepené samolepky a plevel/nepořádek.
-   - URČI PATRO / ULOŽENÍ:
-     • Pokud přímo NA TOMTO kontejneru leží nahoře jiný kontejner -> napiš 'spodní patro' (např. 'Rezavý rám, spodní patro').
-     • Pokud tento kontejner stojí nahoře na jiném kontejneru (nebo vysoko proti obloze) -> napiš 'horní patro' (např. 'Koroze dveří, horní patro').
-     • Pokud stojí samostatně na zemi -> napiš 'přízemí' (např. 'Promáčklé dveře, přízemí' nebo 'Nový, bez vad, přízemí').
+   - URČI PATRO / ULOŽENÍ ('spodní patro' / 'horní patro' / 'přízemí').
    - ZÁKAZ LHANÍ: NIKDY nepiš 'čistý' ani 'bez rzi', pokud je na rámu, pantech, rozích nebo stěnách vidět jakákoliv rez, špína, vybledlý lak, ruční popisky nebo stržené nálepky!
-Přiložené snímky: 1) celá fotka (hlavní pro hodnocení stavu, koroze a patra), 2) detail horní pravé části vrat s kódem vlastníka a číslem, 3) horní pruh vrat, 4) svislý pravý prolis, 5) pravý horní roh, 6) oblast štítku SK/OB.
-Vrať STRIKTNĚ POUZE JEDEN JSON objekt (ne pole) s klíči: 'designation', 'type', 'color', 'description', 'condition', 'spz', 'rawExtractedText'.`;
+Přiložené snímky: 1) celá fotka, 2) detail horní pravé části vrat, 3) horní pruh vrat, 4) svislý pravý prolis, 5) pravý horní roh, 6) oblast štítku SK/OB.
+Vrať STRIKTNĚ POUZE JEDEN JSON objekt s klíči: 'designation', 'type', 'color', 'description', 'condition', 'spz', 'rawExtractedText'.`;
                     const parts = [
                         { text: prompt },
                         { inlineData: { mimeType: mainMime, data: base64Main } }
@@ -23577,22 +23866,50 @@ Vrať STRIKTNĚ POUZE JEDEN JSON objekt (ne pole) s klíči: 'designation', 'typ
                             const parsedRaw = JSON.parse(clean);
                             const json = Array.isArray(parsedRaw) ? parsedRaw[0] : parsedRaw;
                             if (json && typeof json === 'object') {
+                                anyCloudSucceeded = true;
                                 const rawTxt = String(json.rawExtractedText || '');
                                 const fromRaw = window.CONTAINER_OCR_METHODOLOGY.extractFromMultiLineOcrText(rawTxt, fileHintName);
-                                const rawDes = json.designation || json.Designation || json.code || json.oznaceni || fromRaw;
-                                let normDes = window.normalizeContainerDesignationJs(rawDes, fileHintName, rawTxt);
-                                if (fromRaw && window.CONTAINER_OCR_METHODOLOGY.scoreDesignationCandidate(fromRaw) > window.CONTAINER_OCR_METHODOLOGY.scoreDesignationCandidate(normDes)) {
-                                    normDes = fromRaw;
+                                const rawDes = String(json.designation || json.Designation || json.code || json.oznaceni || '').trim();
+                                let normDes1 = rawDes ? window.normalizeContainerDesignationJs(rawDes, fileHintName, rawTxt) : '';
+                                if (window.CONTAINER_OCR_METHODOLOGY.isPlaceholderDesignation(normDes1)) normDes1 = '';
+                                if (!normDes1 && fromRaw && !window.CONTAINER_OCR_METHODOLOGY.isPlaceholderDesignation(fromRaw)) {
+                                    normDes1 = fromRaw;
                                 }
+
+                                // Fáze 2: nezávislé čtení z zoom výřezů vrat a štítku (bez nápovědy z 1. fáze)
+                                if (typeof onPhaseChanged === 'function') onPhaseChanged('Fáze 2/2: Nezávislá kontrola detailu vrat a štítku…');
+                                const normDes2 = await runIndependentPcDesignationPass(apiKey, dataUrl, crops, false, false, [], fileHintName);
+
+                                const verifiedRes = await window.CONTAINER_OCR_METHODOLOGY.resolveTwoPhaseDesignationConsensus(
+                                    normDes1,
+                                    normDes2,
+                                    async () => {
+                                        if (typeof onPhaseChanged === 'function') onPhaseChanged('Fáze 3/3: Rozstřel označení a kontrola ISO 6346…');
+                                        const priors = [...new Set([normDes1, normDes2].filter(Boolean))];
+                                        return await runIndependentPcDesignationPass(apiKey, dataUrl, crops, true, true, priors, fileHintName);
+                                    },
+                                    '',
+                                    true,
+                                    true
+                                );
+
+                                const finalDesig = verifiedRes.verified ? verifiedRes.designation : '';
                                 const detectedIsoType = window.CONTAINER_OCR_METHODOLOGY.detectIsoTypeFromOcrText(rawTxt);
-                                const rawType = json.type || json.Type || json.containerType || detectedIsoType || "Lodní 20' DV";
+                                const rawType = /^SK\s/i.test(finalDesig)
+                                    ? 'Skladový'
+                                    : (/^OB\s/i.test(finalDesig) ? 'Obytný' : (json.type || json.Type || json.containerType || detectedIsoType || "Lodní 20' DV"));
                                 const rawColor = json.color || json.Color || json.barva || '';
                                 const rawDesc = json.description || json.Description || json.popis || '';
                                 const rawCond = json.condition || json.Condition || json.stav || json.Stav || '';
-                                json.designation = normDes;
+                                json.designation = finalDesig;
+                                json.designationVerified = verifiedRes.verified;
+                                json.designationVerifyStatus = verifiedRes.verifyStatus;
+                                json.designationCandidates = verifiedRes.candidates;
+                                json.verifyPhaseMessage = verifiedRes.verifyMessage;
+                                json.isoChecksumValid = verifiedRes.isoChecksumValid;
                                 json.type = rawType;
-                                json.color = window.enforceOvlContainerColorJs(normDes, rawColor);
-                                json.description = window.formatShortContainerDescJs(json.color, rawType, rawDesc, normDes);
+                                json.color = window.enforceOvlContainerColorJs(finalDesig || null, rawColor);
+                                json.description = window.formatShortContainerDescJs(json.color, rawType, rawDesc, finalDesig || null);
                                 json.condition = window.formatContainerConditionJs(rawCond);
                                 json.aiStatus = 'ok';
                                 json.aiMessage = '';
@@ -23600,9 +23917,7 @@ Vrať STRIKTNĚ POUZE JEDEN JSON objekt (ne pole) s klíči: 'designation', 'typ
                                 aiMessage = '';
                                 aiJson = json;
                                 window.__LAST_GEMINI_AI_ERROR__ = '';
-                                if (normDes && !normDes.startsWith('XXX')) {
-                                    return json;
-                                }
+                                return json;
                             }
                         }
                     } else {
@@ -23621,7 +23936,7 @@ Vrať STRIKTNĚ POUZE JEDEN JSON objekt (ne pole) s klíči: 'designation', 'typ
                 }
             }
 
-            // 3. Browser-side Local OCR fallback / verification (Tesseract.js on tight header + full image + crops)
+            // 3. Offline fallback: lokální OCR návrh pouze jako kandidát (bez automatického zápisu do označení)
             const localOcrRes = await runBrowserLocalOcrOnContainerCrops(
                 mainAiJpeg || dataUrl,
                 firstRowDoorDataUrl,
@@ -23635,38 +23950,39 @@ Vrať STRIKTNĚ POUZE JEDEN JSON objekt (ne pole) s klíči: 'designation', 'typ
             const localIsoType = localOcrRes?.detectedType || '';
             const localRawText = localOcrRes?.rawText || '';
             const canvasInfo = await analyzePhotoCanvasClientSide(mainAiJpeg || dataUrl, fileHintName);
-            const baseInfo = aiJson ? { ...canvasInfo, ...aiJson } : canvasInfo;
+            const normLocalCand = (localOcrDes && !window.CONTAINER_OCR_METHODOLOGY.isPlaceholderDesignation(localOcrDes))
+                ? window.normalizeContainerDesignationJs(localOcrDes, fileHintName, localRawText)
+                : '';
+            const verifiedFallback = await window.CONTAINER_OCR_METHODOLOGY.resolveTwoPhaseDesignationConsensus(
+                '',
+                '',
+                async () => '',
+                normLocalCand,
+                Boolean(apiKey),
+                anyCloudSucceeded
+            );
 
-            if (localOcrDes && !localOcrDes.startsWith('XXX')) {
-                const normLocal = window.normalizeContainerDesignationJs(localOcrDes, fileHintName, localRawText);
-                if (!baseInfo.designation || window.CONTAINER_OCR_METHODOLOGY.scoreDesignationCandidate(normLocal) >= window.CONTAINER_OCR_METHODOLOGY.scoreDesignationCandidate(baseInfo.designation)) {
-                    baseInfo.designation = normLocal;
-                }
-            }
-            if (baseInfo.designation) {
-                if (baseInfo.designation.startsWith('OB')) baseInfo.type = 'Obytný';
-                else if (baseInfo.designation.startsWith('SK')) baseInfo.type = 'Skladový';
-                else if (localIsoType) baseInfo.type = localIsoType;
-            } else if (localIsoType) {
+            const baseInfo = aiJson ? { ...canvasInfo, ...aiJson } : { ...canvasInfo };
+            baseInfo.designation = '';
+            baseInfo.designationVerified = false;
+            baseInfo.designationVerifyStatus = verifiedFallback.verifyStatus;
+            baseInfo.designationCandidates = verifiedFallback.candidates;
+            baseInfo.verifyPhaseMessage = verifiedFallback.verifyMessage;
+            baseInfo.isoChecksumValid = false;
+            if (localIsoType) {
                 baseInfo.type = localIsoType;
             }
-            baseInfo.color = window.enforceOvlContainerColorJs(baseInfo.designation, baseInfo.color || canvasInfo.color || 'Modrý');
-            baseInfo.description = window.formatShortContainerDescJs(baseInfo.color, baseInfo.type || "Lodní 20' DV", baseInfo.description || '', baseInfo.designation);
-            // CRITICAL: NEVER fabricate condition from pixels when AI failed or is unavailable!
-            if (aiStatus === 'ok' && aiJson && aiJson.condition) {
-                baseInfo.condition = window.formatContainerConditionJs(aiJson.condition);
-                baseInfo.aiStatus = 'ok';
-                baseInfo.aiMessage = '';
-            } else {
-                baseInfo.condition = '';
-                baseInfo.aiStatus = aiStatus;
-                baseInfo.aiMessage = aiMessage;
-            }
+            baseInfo.color = window.enforceOvlContainerColorJs(null, baseInfo.color || canvasInfo.color || 'Modrý');
+            baseInfo.description = window.formatShortContainerDescJs(baseInfo.color, baseInfo.type || "Lodní 20' DV", baseInfo.description || '', null);
+            baseInfo.condition = '';
+            baseInfo.aiStatus = aiStatus;
+            baseInfo.aiMessage = aiMessage;
             return baseInfo;
         }
 
-        window.extractDataFromPhotoAsync = async (dataUrl, kind = 'customer', fileHintName = '') => {
+        window.extractDataFromPhotoAsync = async (dataUrl, kind = 'customer', fileHintName = '', onPhaseChanged = null) => {
             const result = { exif: null, extracted: {} };
+            const isContainerKind = (kind === 'container' || kind === 'kontejner' || kind === 'transport' || kind === 'preprava');
             const exif = parseJpegExifMetadata(dataUrl);
             if (exif) {
                 result.exif = exif;
@@ -23686,15 +24002,22 @@ Vrať STRIKTNĚ POUZE JEDEN JSON objekt (ne pole) s klíči: 'designation', 'typ
                     if (rawJson && rawJson !== '{}') {
                         const parsed = JSON.parse(rawJson);
                         Object.assign(result.extracted, parsed);
-                        if (result.extracted.designation) {
+                        if (isContainerKind && 'designationVerifyStatus' in parsed) {
+                            const okDes = Boolean(result.extracted.designationVerified) && Boolean(result.extracted.designation) && !window.CONTAINER_OCR_METHODOLOGY.isPlaceholderDesignation(result.extracted.designation);
+                            result.extracted.designationVerified = okDes;
+                            result.extracted.designation = okDes ? window.normalizeContainerDesignationJs(result.extracted.designation, fileHintName) : '';
+                        } else if (result.extracted.designation) {
                             result.extracted.designation = window.normalizeContainerDesignationJs(result.extracted.designation, fileHintName);
                         }
                         if (result.extracted.color || result.extracted.description) {
-                            result.extracted.color = window.enforceOvlContainerColorJs(result.extracted.designation, result.extracted.color);
-                            result.extracted.description = window.formatShortContainerDescJs(result.extracted.color, result.extracted.type || result.extracted.containerType, result.extracted.description, result.extracted.designation);
+                            result.extracted.color = window.enforceOvlContainerColorJs(result.extracted.designation || null, result.extracted.color);
+                            result.extracted.description = window.formatShortContainerDescJs(result.extracted.color, result.extracted.type || result.extracted.containerType, result.extracted.description, result.extracted.designation || null);
                         }
                         if (result.extracted.condition || result.extracted.stav) {
                             result.extracted.condition = window.formatContainerConditionJs(result.extracted.condition || result.extracted.stav);
+                        }
+                        if (isContainerKind && 'designationVerifyStatus' in result.extracted) {
+                            return result;
                         }
                         if (result.extracted.designation && !result.extracted.designation.startsWith('XXX')) {
                             return result;
@@ -23704,18 +24027,25 @@ Vrať STRIKTNĚ POUZE JEDEN JSON objekt (ne pole) s klíči: 'designation', 'typ
                     console.warn('AndroidBridge analyzePhoto error:', e);
                 }
             }
-            const pcAiRes = await analyzePhotoDirectPcBrowserAiAndOcr(dataUrl, kind, fileHintName);
+            const pcAiRes = await analyzePhotoDirectPcBrowserAiAndOcr(dataUrl, kind, fileHintName, onPhaseChanged);
             if (pcAiRes) {
                 Object.assign(result.extracted, pcAiRes);
-                if (result.extracted.designation) {
+                if (isContainerKind && 'designationVerifyStatus' in pcAiRes) {
+                    const okDes = Boolean(result.extracted.designationVerified) && Boolean(result.extracted.designation) && !window.CONTAINER_OCR_METHODOLOGY.isPlaceholderDesignation(result.extracted.designation);
+                    result.extracted.designationVerified = okDes;
+                    result.extracted.designation = okDes ? window.normalizeContainerDesignationJs(result.extracted.designation, fileHintName) : '';
+                } else if (result.extracted.designation) {
                     result.extracted.designation = window.normalizeContainerDesignationJs(result.extracted.designation, fileHintName);
                 }
                 if (result.extracted.color || result.extracted.description) {
-                    result.extracted.color = window.enforceOvlContainerColorJs(result.extracted.designation, result.extracted.color);
-                    result.extracted.description = window.formatShortContainerDescJs(result.extracted.color, result.extracted.type || result.extracted.containerType, result.extracted.description, result.extracted.designation);
+                    result.extracted.color = window.enforceOvlContainerColorJs(result.extracted.designation || null, result.extracted.color);
+                    result.extracted.description = window.formatShortContainerDescJs(result.extracted.color, result.extracted.type || result.extracted.containerType, result.extracted.description, result.extracted.designation || null);
                 }
                 if (result.extracted.condition || result.extracted.stav) {
                     result.extracted.condition = window.formatContainerConditionJs(result.extracted.condition || result.extracted.stav);
+                }
+                if (isContainerKind && 'designationVerifyStatus' in result.extracted) {
+                    return result;
                 }
                 if (result.extracted.designation && !result.extracted.designation.startsWith('XXX')) {
                     return result;
@@ -23723,11 +24053,51 @@ Vrať STRIKTNĚ POUZE JEDEN JSON objekt (ne pole) s klíči: 'designation', 'typ
             }
             const clientInfo = await analyzePhotoCanvasClientSide(dataUrl, fileHintName);
             Object.keys(clientInfo).forEach(k => {
+                if (isContainerKind && k === 'designation') return;
                 if (!result.extracted[k] && clientInfo[k]) {
                     result.extracted[k] = clientInfo[k];
                 }
             });
             return result;
+        };
+
+        window.renderContainerDesigVerifyBox = (boxId, inputId, d, onPickedExtra = null) => {
+            const box = document.getElementById(boxId);
+            if (!box) return;
+            if (!d || typeof d !== 'object' || !('designationVerifyStatus' in d)) {
+                box.classList.add('hidden');
+                box.innerHTML = '';
+                return;
+            }
+            const isVerified = Boolean(d.designationVerified) && Boolean(d.designation) && !(window.CONTAINER_OCR_METHODOLOGY?.isPlaceholderDesignation?.(d.designation));
+            if (isVerified) {
+                box.className = 'mt-1 text-[11px] font-extrabold text-emerald-700 bg-emerald-50 border border-emerald-300 rounded px-2 py-1';
+                box.textContent = d.designationVerifyStatus === 'verified_2of3'
+                    ? `✓ 2 z 3 AI shodně ověřeno: ${d.designation}`
+                    : `✓ 2× AI ověřeno: ${d.designation}`;
+                return;
+            }
+            const cands = Array.isArray(d.designationCandidates) ? d.designationCandidates : [];
+            const msg = String(d.verifyPhaseMessage || '⚠ AI se neshodla na označení — nechte prázdné nebo vyberte ručně').replace(/</g, '&lt;');
+            box.className = 'mt-1 bg-amber-50 border border-amber-400 rounded-md px-2.5 py-1.5 space-y-1';
+            box.innerHTML = `<div class="text-[11px] font-extrabold text-amber-950">${msg}</div>` +
+                (cands.length ? `<div class="flex flex-wrap gap-1.5">` + cands.map(c => {
+                    const isoOk = window.CONTAINER_OCR_METHODOLOGY?.isValidIso6346Designation?.(c);
+                    return `<button type="button" data-pick-cand="${String(c).replace(/"/g, '&quot;')}" class="bg-white hover:bg-amber-100 text-slate-900 border border-amber-500 rounded px-2 py-0.5 text-[11px] font-mono font-black shadow-sm">${String(c).replace(/</g, '&lt;')}${isoOk ? ' ✓ ISO' : ''}</button>`;
+                }).join('') + `</div>` : '');
+            box.querySelectorAll('[data-pick-cand]').forEach(btn => {
+                btn.onclick = () => {
+                    const chosen = btn.getAttribute('data-pick-cand') || '';
+                    const inp = document.getElementById(inputId);
+                    if (inp && chosen) {
+                        inp.value = chosen;
+                        window.highlightFilledInput(inputId);
+                    }
+                    if (typeof onPickedExtra === 'function') onPickedExtra(chosen);
+                    box.className = 'mt-1 text-[11px] font-extrabold text-emerald-700 bg-emerald-50 border border-emerald-300 rounded px-2 py-1';
+                    box.textContent = `✓ Vybráno z návrhů AI: ${chosen}`;
+                };
+            });
         };
 
         window.applyExtractedContainerData = (result) => {
@@ -23742,14 +24112,31 @@ Vrať STRIKTNĚ POUZE JEDEN JSON objekt (ne pole) s klíči: 'designation', 'typ
                     filled.push(label);
                 }
             };
-            const desigVal = d.designation || d.code || d.container || '';
-            setValOverwrite('k_designation', desigVal, 'Označení');
+            const rawDesigVal = String(d.designation || d.code || d.container || '').trim();
+            const hasVerifyMeta = 'designationVerifyStatus' in d;
+            const isVerified = hasVerifyMeta
+                ? (Boolean(d.designationVerified) && Boolean(rawDesigVal) && !(window.CONTAINER_OCR_METHODOLOGY?.isPlaceholderDesignation?.(rawDesigVal)))
+                : (Boolean(rawDesigVal) && !/^(?:XXX|KONT)\b/i.test(rawDesigVal));
+            const desigVal = isVerified ? rawDesigVal : '';
+            const desigEl = document.getElementById('k_designation');
+            if (isVerified && desigVal) {
+                setValOverwrite('k_designation', desigVal, 'Označení');
+            } else if (hasVerifyMeta && desigEl) {
+                desigEl.value = '';
+            }
+            window.renderContainerDesigVerifyBox('k_designation_verify_box', 'k_designation', d, (chosen) => {
+                const tEl = document.getElementById('k_type');
+                if (tEl) {
+                    if (/^SK\s/i.test(chosen)) tEl.value = 'Skladový';
+                    else if (/^OB\s/i.test(chosen)) tEl.value = 'Obytný';
+                }
+            });
             setValOverwrite('k_type', d.type || d.containerType, 'Typ');
             setValOverwrite('k_spz', d.spz, 'SPZ');
 
             const descEl = document.getElementById('k_description');
             if (descEl && (d.description || d.color || d.poznamka)) {
-                const descText = window.formatShortContainerDescJs(d.color, d.type || d.containerType, d.description || d.poznamka, desigVal);
+                const descText = window.formatShortContainerDescJs(d.color, d.type || d.containerType, d.description || d.poznamka, desigVal || null);
                 if (descText) {
                     descEl.value = descText;
                     window.highlightFilledInput('k_description');
@@ -23760,7 +24147,9 @@ Vrať STRIKTNĚ POUZE JEDEN JSON objekt (ne pole) s klíči: 'designation', 'typ
             if (condText) {
                 setValOverwrite('k_condition', condText, 'Stav');
             }
-            if (filled.length > 0) {
+            if (!isVerified && hasVerifyMeta) {
+                showToast(`⚠️ ${d.verifyPhaseMessage || 'AI se neshodla na označení — nechte prázdné nebo vyberte návrh'}`);
+            } else if (filled.length > 0) {
                 showToast(`✅ Z fotografie kontejneru byla načtena data: ${filled.join(', ')}`);
             }
         };
@@ -23777,7 +24166,28 @@ Vrať STRIKTNĚ POUZE JEDEN JSON objekt (ne pole) s klíči: 'designation', 'typ
                     filled.push(label);
                 }
             };
-            setVal('t_designation', d.designation || d.container || d.containerRef, 'Kontejner');
+            const rawDesig = String(d.designation || d.container || d.containerRef || '').trim();
+            const hasVerifyMeta = 'designationVerifyStatus' in d;
+            const isVerified = hasVerifyMeta
+                ? (Boolean(d.designationVerified) && Boolean(rawDesig) && !(window.CONTAINER_OCR_METHODOLOGY?.isPlaceholderDesignation?.(rawDesig)))
+                : (Boolean(rawDesig) && !/^(?:XXX|KONT)\b/i.test(rawDesig));
+            const verifiedDesig = isVerified ? rawDesig : '';
+            if (verifiedDesig) {
+                setVal('t_designation', verifiedDesig, 'Kontejner');
+                const slotIds = ['t_containerSlot_1', 't_containerSlot_2', 't_containerSlot_3'];
+                const emptySlotId = slotIds.find(sid => {
+                    const sEl = document.getElementById(sid);
+                    return sEl && !sEl.value.trim();
+                });
+                if (emptySlotId) {
+                    setVal(emptySlotId, verifiedDesig, 'Kontejner');
+                }
+            }
+            window.renderContainerDesigVerifyBox('t_designation_verify_box', 't_containerSlot_1', d, (chosen) => {
+                const tEl = document.getElementById('t_designation');
+                if (tEl && !tEl.value.trim()) tEl.value = chosen;
+            });
+
             setVal('t_spz', d.spz, 'SPZ');
             setVal('t_dateText', d.date || d.datum, 'Datum');
             if (typeof window.syncTransportHeaderDateDisplay === 'function') window.syncTransportHeaderDateDisplay();
@@ -23792,7 +24202,7 @@ Vrať STRIKTNĚ POUZE JEDEN JSON objekt (ne pole) s klíči: 'designation', 'typ
             const isIosDriver = document.body.classList.contains('ios-app-mode') || window.FORCE_IPHONE_APP_MODE === true;
             if (!isIosDriver && (d.note || d.poznamka || d.description || d.color || d.rawExtractedText)) {
                 const noteEl = document.getElementById('t_note');
-                const shortDesc = window.formatShortContainerDescJs(d.color, d.containerType || d.type, d.description || d.note || d.poznamka);
+                const shortDesc = window.formatShortContainerDescJs(d.color, d.containerType || d.type, d.description || d.note || d.poznamka, verifiedDesig || null);
                 const textToAdd = shortDesc || (d.note || d.poznamka || '').trim();
                 if (noteEl && textToAdd && !noteEl.value.includes(textToAdd)) {
                     noteEl.value = noteEl.value ? `${noteEl.value}\n${textToAdd}` : textToAdd;
@@ -23800,7 +24210,9 @@ Vrať STRIKTNĚ POUZE JEDEN JSON objekt (ne pole) s klíči: 'designation', 'typ
                     filled.push('Popis kontejneru');
                 }
             }
-            if (filled.length > 0) {
+            if (!isVerified && hasVerifyMeta) {
+                showToast(`⚠️ ${d.verifyPhaseMessage || 'AI se neshodla na označení — vyberte nebo doplňte ručně'}`);
+            } else if (filled.length > 0) {
                 showToast(`✅ Z fotografie přepravy vyčtena data: ${filled.join(', ')}`);
             }
         };
@@ -24416,13 +24828,18 @@ Vrať STRIKTNĚ POUZE JEDEN JSON objekt (ne pole) s klíči: 'designation', 'typ
                 currentModalExtraPhotos = [compressed, ...currentModalExtraPhotos.filter(u => !isGeneratedSvgPhoto(u) && u !== compressed)].slice(0, 10);
                 window.updateContainerPhotoPreview(compressed);
 
-                // Auto-extract container data (designation, type, spz, description) from full-resolution rawUrl before downscaling
-                const extracted = await window.extractDataFromPhotoAsync(rawUrl || compressed, 'container', file.name);
+                // Auto-extract container data (2-phase verification for designation)
+                const kBox = document.getElementById('k_designation_verify_box');
+                const extracted = await window.extractDataFromPhotoAsync(rawUrl || compressed, 'container', file.name, (phase) => {
+                    if (kBox) {
+                        kBox.className = 'mt-1 text-[11px] font-bold text-sky-800 bg-sky-50 border border-sky-200 rounded px-2 py-1';
+                        kBox.textContent = phase;
+                    }
+                });
                 window.applyExtractedContainerData(extracted);
             }
             renderModalExtraPhotosStrip();
             inputEl.value = '';
-            showToast('Fotografie kontejneru uložena a data vyčtena do polí');
         };
         const getContainerCarriersList = () => {
             const base = ['Kon. Autodoprava', 'Jirka', 'Martin', 'Petr', 'Karel'];
@@ -24501,6 +24918,8 @@ Vrať STRIKTNĚ POUZE JEDEN JSON objekt (ne pole) s klíči: 'designation', 'typ
             const sysHdr = document.getElementById('k_modal_sysNum');
             if (sysHdr) sysHdr.innerText = '#' + sysNum;
             document.getElementById('k_designation').value = k?.designation || '';
+            const kVerifyBox = document.getElementById('k_designation_verify_box');
+            if (kVerifyBox) { kVerifyBox.classList.add('hidden'); kVerifyBox.innerHTML = ''; }
             document.getElementById('k_depo').value = k?.depo || activeDepoOr1();
             document.getElementById('k_type').value = k?.type || '40 HC';
             document.getElementById('k_status').value = k?.status || (activeDepoOr1() === 'Depo 2' ? 'DEPO 02' : 'DEPO 01');
@@ -24678,8 +25097,14 @@ Vrať STRIKTNĚ POUZE JEDEN JSON objekt (ne pole) s klíči: 'designation', 'typ
                 if (!resSlot.inserted) return;
                 showToast(`Fotografie vložena do Foto ${resSlot.slotNum}`);
 
-                // Auto-extract transport / container / document data from full-resolution rawUrl
-                const extracted = await window.extractDataFromPhotoAsync(rawUrl || compressed, 'transport', file.name || '');
+                // Auto-extract transport / container data (2-phase verification)
+                const tBox = document.getElementById('t_designation_verify_box');
+                const extracted = await window.extractDataFromPhotoAsync(rawUrl || compressed, 'transport', file.name || '', (phase) => {
+                    if (tBox) {
+                        tBox.className = 'mt-1.5 text-[11px] font-bold text-sky-800 bg-sky-50 border border-sky-200 rounded px-2.5 py-1';
+                        tBox.textContent = phase;
+                    }
+                });
                 window.applyExtractedTransportData(extracted, resSlot.slotKind);
             };
             reader.readAsDataURL(file);
@@ -25389,6 +25814,8 @@ Vrať STRIKTNĚ POUZE JEDEN JSON objekt (ne pole) s klíči: 'designation', 'typ
                 window.addTransportContainerSlot(desigParts[i]);
             }
 
+            const tVerifyBox = document.getElementById('t_designation_verify_box');
+            if (tVerifyBox) { tVerifyBox.classList.add('hidden'); tVerifyBox.innerHTML = ''; }
             document.getElementById('t_depo').value = t?.depo || activeDepoOr1();
             document.getElementById('t_dateText').value = t?.transportDate || t?.dateText || t?.date || today;
             if (typeof window.syncTransportHeaderDateDisplay === 'function') {
@@ -26508,7 +26935,7 @@ function buildShareTextSummary(type, id) {
     </script>
 
     <!-- ============================================================================ -->
-    <!-- MOBILNÍ APLIKACE PRO iPHONE — VÝHRADNĚ PRO ŘIDIČE (SEKCE PŘEPRAVA v507)      -->
+    <!-- MOBILNÍ APLIKACE PRO iPHONE — VÝHRADNĚ PRO ŘIDIČE (SEKCE PŘEPRAVA v508)      -->
     <!-- Zkrácená verze Přepravy: ostatní agendy jsou na iPhonu kompletně skryté.     -->
     <!-- ============================================================================ -->
     <style id="iphoneAppStyles">
@@ -26794,7 +27221,7 @@ function buildShareTextSummary(type, id) {
                     <span class="material-icons text-[#38BDF8] text-xl">speed</span>
                     <div>
                         <div class="font-black text-sm leading-tight text-white">Aktualizace</div>
-                        <div id="iosModalVersionBadge" class="text-[11px] text-[#94A3B8] font-bold">Přeprava • v 507</div>
+                        <div id="iosModalVersionBadge" class="text-[11px] text-[#94A3B8] font-bold">Přeprava • v 508</div>
                     </div>
                 </div>
                 <button type="button" onclick="closeIphoneInstallModal()" class="px-3 py-1.5 rounded-lg bg-[#334155] hover:bg-[#475569] text-white text-xs font-extrabold transition" title="Zavřít">
@@ -26836,7 +27263,7 @@ function buildShareTextSummary(type, id) {
 
                 <!-- Skrytý progress bar element pro zpětnou kompatibilitu -->
                 <div id="iosGhUpdateProgressBar" class="hidden"></div>
-                <div id="iosGhRemoteVerBadge" class="hidden">v 507</div>
+                <div id="iosGhRemoteVerBadge" class="hidden">v 508</div>
 
                 <!-- Stavový text pod tachometrem -->
                 <p id="iosGhUpdateStatusText" class="text-xs font-bold text-[#CBD5E1] min-h-[32px] flex items-center justify-center px-2">
@@ -27206,7 +27633,7 @@ function buildShareTextSummary(type, id) {
         };
 
         window.shareAndroidInstallWhatsApp = function() {
-            const ver = window.CURRENT_SW_VERSION_NAME || '507';
+            const ver = window.CURRENT_SW_VERSION_NAME || '508';
             const url = 'https://kont-premysl-sliva.github.io/Home_1/iphone/iphone.html?android=1&install=1';
             const txt = `Kontejnery Ostrava — Rychlá instalace mobilní aplikace pro Android přes prohlížeč Chrome bez APK (v ${ver}): ${url}`;
             window.open(`https://wa.me/?text=${encodeURIComponent(txt)}`, '_blank');
