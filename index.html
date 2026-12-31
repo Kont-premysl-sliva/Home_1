@@ -533,7 +533,7 @@
             <!-- Verze aplikace a datum -->
             <div class="inline-flex items-center gap-1.5 bg-sky-950/80 border border-sky-400/40 text-sky-200 px-3 py-1 rounded-full text-xs font-black shadow-inner mb-4">
                 <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-                <span id="loginVersionDisplay">v 505 • 31.12.2026</span>
+                <span id="loginVersionDisplay">v 506 • 31.12.2026</span>
             </div>
 
             <!-- Přepínač PC vs Řidič -->
@@ -921,7 +921,7 @@
                 <span>KONTEJNERY OSTRAVA - POHODA</span>
                 <span class="hidden" id="pohodaWindowTitleAgenda"></span>
                 <button type="button" onclick="window.handleHeaderUpdateClick()" class="cursor-pointer bg-[#0A2E6E] hover:bg-blue-900 text-white text-[10px] font-extrabold px-2 py-0.5 rounded shadow-sm border border-sky-300/50 flex items-center gap-1" title="Verze aplikace • Kliknutím zkontrolujete nebo ručně potvrdíte novou aktualizaci">
-                    <span id="headerVersionBadge">v 505 • 31.12.2026</span>
+                    <span id="headerVersionBadge">v 506 • 31.12.2026</span>
                     <span id="ghUpdateBadge" class="hidden bg-[#CC0000] text-yellow-200 text-[10px] px-1.5 py-0.5 rounded font-black animate-pulse flex items-center gap-0.5"><span class="material-icons text-[11px]">system_update_alt</span><span>NOVÁ</span></span>
                 </button>
             </h1>
@@ -3557,7 +3557,7 @@
 
     <script>
     (function() {
-        const CURRENT_SW_VERSION = 505;
+        const CURRENT_SW_VERSION = 506;
         const CURRENT_SW_VERSION_NAME = CURRENT_SW_VERSION;
         const CURRENT_SW_RELEASE_DATE = "31.12.2026";
         const CURRENT_SW_RELEASE_DATE_SPACED = "31. 12. 2026";
@@ -17584,6 +17584,115 @@ ${itemsXml}
             showToast(st.configured ? `✅ ${st.label} uloženo` : 'ℹ️ AI klíč vymazán — poběží jen lokální OCR');
         };
 
+        window.callGeminiGenerateContentDirect = async (apiKey, payloadObj, timeoutMs = 28000) => {
+            const k = String(apiKey || '').trim();
+            const encK = encodeURIComponent(k);
+            const defaultModels = ['gemini-2.5-flash', 'gemini-flash-latest', 'gemini-2.5-pro', 'gemini-2.0-flash'];
+            const cached = window.__KO_WORKING_GEMINI_ENDPOINT__;
+            const attempts = [];
+            if (cached && cached.key === k && cached.url) {
+                attempts.push({ url: cached.url, model: cached.model, label: cached.label });
+            }
+            const pushEndpointsForModel = (m) => {
+                attempts.push({
+                    url: `https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${encK}`,
+                    model: m,
+                    label: `${m} (AI Studio)`
+                });
+            };
+            if (k.startsWith('AQ.')) {
+                defaultModels.forEach(pushEndpointsForModel);
+                ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-2.5-pro'].forEach(m => {
+                    attempts.push({
+                        url: `https://aiplatform.googleapis.com/v1/publishers/google/models/${m}:generateContent?key=${encK}`,
+                        model: m,
+                        label: `${m} (Vertex Express)`
+                    });
+                });
+            } else {
+                defaultModels.forEach(pushEndpointsForModel);
+                ['gemini-2.5-flash', 'gemini-2.0-flash'].forEach(m => {
+                    attempts.push({
+                        url: `https://aiplatform.googleapis.com/v1/publishers/google/models/${m}:generateContent?key=${encK}`,
+                        model: m,
+                        label: `${m} (Vertex Express)`
+                    });
+                });
+            }
+
+            const seenUrls = new Set();
+            let lastStatus = 0;
+            let lastErrMsg = '';
+            const runAttempt = async (att) => {
+                if (!att || seenUrls.has(att.url)) return null;
+                seenUrls.add(att.url);
+                const ac = typeof AbortController !== 'undefined' ? new AbortController() : null;
+                const timer = ac ? setTimeout(() => ac.abort(), timeoutMs) : null;
+                try {
+                    const r = await fetch(att.url, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        signal: ac ? ac.signal : undefined,
+                        body: JSON.stringify(payloadObj)
+                    });
+                    if (timer) clearTimeout(timer);
+                    if (r.ok) {
+                        const data = await r.json().catch(() => null);
+                        window.__KO_WORKING_GEMINI_ENDPOINT__ = { key: k, url: att.url, model: att.model, label: att.label };
+                        return { ok: true, status: r.status, model: att.model, label: att.label, data };
+                    }
+                    lastStatus = r.status;
+                    const errTxt = await r.text().catch(() => '');
+                    try {
+                        const ej = JSON.parse(errTxt);
+                        if (ej?.error?.message) lastErrMsg = String(ej.error.message);
+                    } catch (_e) {
+                        if (errTxt) lastErrMsg = errTxt.slice(0, 180);
+                    }
+                    return { ok: false, status: r.status };
+                } catch (e) {
+                    if (timer) clearTimeout(timer);
+                    lastErrMsg = e?.message || 'chyba sítě';
+                    return { ok: false, status: 0, error: lastErrMsg };
+                }
+            };
+
+            for (const att of attempts) {
+                const res = await runAttempt(att);
+                if (res && res.ok) return res;
+                if (res && (res.status === 400 || res.status === 401 || res.status === 402 || res.status === 403)) {
+                    // Notice: on AQ. keys, generativelanguage might return 400/403 if key is scoped to aiplatform — keep trying aiplatform once if we haven't tried it yet
+                    if (!att.url.includes('aiplatform.googleapis.com')) continue;
+                    break;
+                }
+            }
+
+            // Dynamic model discovery if all preset model slugs returned 404
+            if (lastStatus === 404) {
+                try {
+                    const listRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encK}`);
+                    if (listRes.ok) {
+                        const lj = await listRes.json().catch(() => ({}));
+                        const discovered = (lj?.models || [])
+                            .filter(m => Array.isArray(m?.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent'))
+                            .map(m => String(m.name || '').replace(/^models\//, ''))
+                            .filter(name => name && /gemini/i.test(name) && !/embedding|tts|imagen|veo|audio/i.test(name))
+                            .sort((a, b) => (/flash/i.test(b) ? 1 : 0) - (/flash/i.test(a) ? 1 : 0));
+                        for (const dm of discovered.slice(0, 4)) {
+                            const res = await runAttempt({
+                                url: `https://generativelanguage.googleapis.com/v1beta/models/${dm}:generateContent?key=${encK}`,
+                                model: dm,
+                                label: `${dm} (AI Studio)`
+                            });
+                            if (res && res.ok) return res;
+                        }
+                    }
+                } catch (_e) {}
+            }
+
+            return { ok: false, status: lastStatus, errorMessage: lastErrMsg };
+        };
+
         window.testPcAiConnection = async () => {
             const box = document.getElementById('pcAiTestResultBox');
             const keyEl = document.getElementById('pcAiGeminiKeyInput');
@@ -17600,24 +17709,18 @@ ${itemsXml}
             }
             if (k) {
                 try {
-                    const models = ['gemini-2.5-flash', 'gemini-2.0-flash'];
-                    let lastStatus = '';
-                    for (const m of models) {
-                        const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${encodeURIComponent(k)}`, {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ contents: [{ parts: [{ text: 'Odpověz jen: OK' }] }] })
-                        });
-                        if (r.ok) {
-                            box.className = 'rounded-xl p-2.5 text-xs font-extrabold bg-emerald-50 border border-emerald-400 text-emerald-900';
-                            box.textContent = `✅ AI připojena (${m} aktivní) — nezapomeňte kliknout na Uložit nastavení AI.`;
-                            return;
-                        }
-                        lastStatus = `HTTP ${r.status}`;
-                        if (r.status === 400 || r.status === 401 || r.status === 403) break;
+                    const res = await window.callGeminiGenerateContentDirect(k, {
+                        contents: [{ role: 'user', parts: [{ text: 'Odpověz jen: OK' }] }]
+                    }, 15000);
+                    if (res && res.ok) {
+                        box.className = 'rounded-xl p-2.5 text-xs font-extrabold bg-emerald-50 border border-emerald-400 text-emerald-900';
+                        box.textContent = `✅ AI připojena (${res.label || res.model} aktivní) — nezapomeňte kliknout na Uložit nastavení AI.`;
+                        return;
                     }
+                    const statusTxt = res?.status ? `HTTP ${res.status}` : 'Chyba sítě';
+                    const detailTxt = res?.errorMessage ? ` — ${String(res.errorMessage).slice(0, 140)}` : '';
                     box.className = 'rounded-xl p-2.5 text-xs font-extrabold bg-red-50 border border-red-300 text-red-900';
-                    box.textContent = `❌ Gemini API klíč odmítnut (${lastStatus}). Zkontrolujte, zda jde o platný klíč z Google AI Studio.`;
+                    box.textContent = `❌ Gemini API klíč odmítnut (${statusTxt}${detailTxt}).`;
                     return;
                 } catch (err) {
                     box.className = 'rounded-xl p-2.5 text-xs font-extrabold bg-red-50 border border-red-300 text-red-900';
@@ -23396,80 +23499,59 @@ Vrať STRIKTNĚ POUZE JEDEN JSON objekt (ne pole) s klíči: 'designation', 'typ
                     if (base64Corner) parts.push({ inlineData: { mimeType: 'image/jpeg', data: base64Corner } });
                     if (base64Sticker) parts.push({ inlineData: { mimeType: 'image/jpeg', data: base64Sticker } });
 
-                    const models = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-2.5-pro', 'gemini-flash-latest'];
-                    for (const model of models) {
-                        try {
-                            const ac = typeof AbortController !== 'undefined' ? new AbortController() : null;
-                            const timer = ac ? setTimeout(() => ac.abort(), 28000) : null;
-                            const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`, {
-                                method: 'POST',
-                                headers: { 'Content-Type': 'application/json' },
-                                signal: ac ? ac.signal : undefined,
-                                body: JSON.stringify({
-                                    contents: [{ parts }],
-                                    generationConfig: { temperature: 0.1, responseMimeType: 'application/json' }
-                                })
-                            });
-                            if (timer) clearTimeout(timer);
-                            if (r.ok) {
-                                const data = await r.json();
-                                const txt = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-                                if (txt) {
-                                    let clean = txt.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
-                                    const firstBrace = clean.indexOf('{');
-                                    const lastBrace = clean.lastIndexOf('}');
-                                    if (firstBrace > 0 && lastBrace > firstBrace) {
-                                        clean = clean.slice(firstBrace, lastBrace + 1);
-                                    }
-                                    const parsedRaw = JSON.parse(clean);
-                                    const json = Array.isArray(parsedRaw) ? parsedRaw[0] : parsedRaw;
-                                    if (json && typeof json === 'object') {
-                                        const rawTxt = String(json.rawExtractedText || '');
-                                        const fromRaw = window.CONTAINER_OCR_METHODOLOGY.extractFromMultiLineOcrText(rawTxt, fileHintName);
-                                        const rawDes = json.designation || json.Designation || json.code || json.oznaceni || fromRaw;
-                                        let normDes = window.normalizeContainerDesignationJs(rawDes, fileHintName, rawTxt);
-                                        if (fromRaw && window.CONTAINER_OCR_METHODOLOGY.scoreDesignationCandidate(fromRaw) > window.CONTAINER_OCR_METHODOLOGY.scoreDesignationCandidate(normDes)) {
-                                            normDes = fromRaw;
-                                        }
-                                        const detectedIsoType = window.CONTAINER_OCR_METHODOLOGY.detectIsoTypeFromOcrText(rawTxt);
-                                        const rawType = json.type || json.Type || json.containerType || detectedIsoType || "Lodní 20' DV";
-                                        const rawColor = json.color || json.Color || json.barva || '';
-                                        const rawDesc = json.description || json.Description || json.popis || '';
-                                        const rawCond = json.condition || json.Condition || json.stav || json.Stav || '';
-                                        json.designation = normDes;
-                                        json.type = rawType;
-                                        json.color = window.enforceOvlContainerColorJs(normDes, rawColor);
-                                        json.description = window.formatShortContainerDescJs(json.color, rawType, rawDesc, normDes);
-                                        json.condition = window.formatContainerConditionJs(rawCond);
-                                        json.aiStatus = 'ok';
-                                        json.aiMessage = '';
-                                        aiStatus = 'ok';
-                                        aiMessage = '';
-                                        aiJson = json;
-                                        window.__LAST_GEMINI_AI_ERROR__ = '';
-                                        if (normDes && !normDes.startsWith('XXX')) {
-                                            return json;
-                                        }
-                                        break;
-                                    }
+                    const payloadObj = {
+                        contents: [{ role: 'user', parts }],
+                        generationConfig: { temperature: 0.1, responseMimeType: 'application/json' }
+                    };
+                    const res = await window.callGeminiGenerateContentDirect(apiKey, payloadObj, 28000);
+                    if (res && res.ok && res.data) {
+                        const txt = res.data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+                        if (txt) {
+                            let clean = txt.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
+                            const firstBrace = clean.indexOf('{');
+                            const lastBrace = clean.lastIndexOf('}');
+                            if (firstBrace > 0 && lastBrace > firstBrace) {
+                                clean = clean.slice(firstBrace, lastBrace + 1);
+                            }
+                            const parsedRaw = JSON.parse(clean);
+                            const json = Array.isArray(parsedRaw) ? parsedRaw[0] : parsedRaw;
+                            if (json && typeof json === 'object') {
+                                const rawTxt = String(json.rawExtractedText || '');
+                                const fromRaw = window.CONTAINER_OCR_METHODOLOGY.extractFromMultiLineOcrText(rawTxt, fileHintName);
+                                const rawDes = json.designation || json.Designation || json.code || json.oznaceni || fromRaw;
+                                let normDes = window.normalizeContainerDesignationJs(rawDes, fileHintName, rawTxt);
+                                if (fromRaw && window.CONTAINER_OCR_METHODOLOGY.scoreDesignationCandidate(fromRaw) > window.CONTAINER_OCR_METHODOLOGY.scoreDesignationCandidate(normDes)) {
+                                    normDes = fromRaw;
                                 }
-                            } else {
-                                const errText = await r.text().catch(() => '');
-                                window.__LAST_GEMINI_AI_ERROR__ = `HTTP ${r.status}`;
-                                aiStatus = 'error';
-                                aiMessage = (r.status === 400 || r.status === 401 || r.status === 403)
-                                    ? `Neplatný Gemini API klíč (HTTP ${r.status}) — stav doplňte ručně`
-                                    : `Chyba AI (HTTP ${r.status}) — stav doplňte ručně`;
-                                console.warn(`[Gemini Vision ${model}] HTTP ${r.status}:`, errText.slice(0, 260));
-                                if (r.status === 400 || r.status === 401 || r.status === 403) {
-                                    break;
+                                const detectedIsoType = window.CONTAINER_OCR_METHODOLOGY.detectIsoTypeFromOcrText(rawTxt);
+                                const rawType = json.type || json.Type || json.containerType || detectedIsoType || "Lodní 20' DV";
+                                const rawColor = json.color || json.Color || json.barva || '';
+                                const rawDesc = json.description || json.Description || json.popis || '';
+                                const rawCond = json.condition || json.Condition || json.stav || json.Stav || '';
+                                json.designation = normDes;
+                                json.type = rawType;
+                                json.color = window.enforceOvlContainerColorJs(normDes, rawColor);
+                                json.description = window.formatShortContainerDescJs(json.color, rawType, rawDesc, normDes);
+                                json.condition = window.formatContainerConditionJs(rawCond);
+                                json.aiStatus = 'ok';
+                                json.aiMessage = '';
+                                aiStatus = 'ok';
+                                aiMessage = '';
+                                aiJson = json;
+                                window.__LAST_GEMINI_AI_ERROR__ = '';
+                                if (normDes && !normDes.startsWith('XXX')) {
+                                    return json;
                                 }
                             }
-                        } catch (err) {
-                            aiStatus = 'error';
-                            aiMessage = 'AI nedostupná (chyba sítě/časový limit) — stav doplňte ručně';
-                            console.warn(`[Gemini Vision ${model}] error:`, err?.message || err);
                         }
+                    } else {
+                        const st = res?.status || 0;
+                        window.__LAST_GEMINI_AI_ERROR__ = st ? `HTTP ${st}` : (res?.errorMessage || 'Chyba sítě');
+                        aiStatus = 'error';
+                        aiMessage = (st === 400 || st === 401 || st === 403)
+                            ? `Neplatný Gemini API klíč (HTTP ${st}) — stav doplňte ručně`
+                            : `Chyba AI (${window.__LAST_GEMINI_AI_ERROR__}) — stav doplňte ručně`;
+                        console.warn(`[Gemini Vision ${res?.model || 'direct'}] ${window.__LAST_GEMINI_AI_ERROR__}:`, res?.errorMessage || '');
                     }
                 } catch (e) {
                     aiStatus = 'error';
@@ -26365,7 +26447,7 @@ function buildShareTextSummary(type, id) {
     </script>
 
     <!-- ============================================================================ -->
-    <!-- MOBILNÍ APLIKACE PRO iPHONE — VÝHRADNĚ PRO ŘIDIČE (SEKCE PŘEPRAVA v505)      -->
+    <!-- MOBILNÍ APLIKACE PRO iPHONE — VÝHRADNĚ PRO ŘIDIČE (SEKCE PŘEPRAVA v506)      -->
     <!-- Zkrácená verze Přepravy: ostatní agendy jsou na iPhonu kompletně skryté.     -->
     <!-- ============================================================================ -->
     <style id="iphoneAppStyles">
@@ -26651,7 +26733,7 @@ function buildShareTextSummary(type, id) {
                     <span class="material-icons text-[#38BDF8] text-xl">speed</span>
                     <div>
                         <div class="font-black text-sm leading-tight text-white">Aktualizace</div>
-                        <div id="iosModalVersionBadge" class="text-[11px] text-[#94A3B8] font-bold">Přeprava • v 505</div>
+                        <div id="iosModalVersionBadge" class="text-[11px] text-[#94A3B8] font-bold">Přeprava • v 506</div>
                     </div>
                 </div>
                 <button type="button" onclick="closeIphoneInstallModal()" class="px-3 py-1.5 rounded-lg bg-[#334155] hover:bg-[#475569] text-white text-xs font-extrabold transition" title="Zavřít">
@@ -26693,7 +26775,7 @@ function buildShareTextSummary(type, id) {
 
                 <!-- Skrytý progress bar element pro zpětnou kompatibilitu -->
                 <div id="iosGhUpdateProgressBar" class="hidden"></div>
-                <div id="iosGhRemoteVerBadge" class="hidden">v 505</div>
+                <div id="iosGhRemoteVerBadge" class="hidden">v 506</div>
 
                 <!-- Stavový text pod tachometrem -->
                 <p id="iosGhUpdateStatusText" class="text-xs font-bold text-[#CBD5E1] min-h-[32px] flex items-center justify-center px-2">
@@ -27063,7 +27145,7 @@ function buildShareTextSummary(type, id) {
         };
 
         window.shareAndroidInstallWhatsApp = function() {
-            const ver = window.CURRENT_SW_VERSION_NAME || '505';
+            const ver = window.CURRENT_SW_VERSION_NAME || '506';
             const url = 'https://kont-premysl-sliva.github.io/Home_1/iphone/iphone.html?android=1&install=1';
             const txt = `Kontejnery Ostrava — Rychlá instalace mobilní aplikace pro Android přes prohlížeč Chrome bez APK (v ${ver}): ${url}`;
             window.open(`https://wa.me/?text=${encodeURIComponent(txt)}`, '_blank');
